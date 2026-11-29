@@ -17,6 +17,17 @@
       "category": "development",
       "source": "./",
       "homepage": "https://github.com/Wonchang0314/seokit"
+    },
+    {
+      "name": "seokit-fde",
+      "description": "FDE practice workflow — beginner brief from a bare assignment, short daily check-in, gated design decisions, and evidence-backed checkout/PT.",
+      "author": {
+        "name": "Wonchang Seok",
+        "email": "developerseok@gmail.com"
+      },
+      "category": "productivity",
+      "source": "./plugins/seokit-fde",
+      "homepage": "https://github.com/Wonchang0314/seokit"
     }
   ]
 }

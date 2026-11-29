@@ -4,6 +4,8 @@ Claude Code에서 쓰는 내 작업 흐름을 플러그인 하나로 묶었다.
 
 [superpowers](https://github.com/obra/superpowers)의 TDD 기반 워크플로우와 좋은 테스트 쓰는 법에서 가져왔다. 목표는 하나다. 코드가 바뀌면 문서도 같이 바뀌게 하는 것.
 
+이 repo 에는 plugin 이 둘 있다: `seokit-frontend`(루트)와 `seokit-fde`(`plugins/seokit-fde/`, FDE 실습 하루 흐름 — [README](plugins/seokit-fde/README.md)).
+
 ## 흐름
 
 - 신규 기능: plan 모드로 설계 합의 → 명세 작성(로직 게이트 포함) → `tdd`로 개발 → `review-loop` → `update-docs`
@@ -20,6 +22,7 @@ Claude Code에서 쓰는 내 작업 흐름을 플러그인 하나로 묶었다.
 ```
 /plugin marketplace add Wonchang0314/seokit
 /plugin install seokit-frontend@frontend-development-plugin
+/plugin install seokit-fde@frontend-development-plugin   # FDE 실습용 (선택)
 ```
 
 그다음 쓰려는 프로젝트에서 `/seokit-frontend:init` 을 실행한다. 레포를 조사해 `.claude/docs-map.md` 초안을 보여 주고, 확인받으면 git 최상위 폴더에 쓴다. 쓴 파일은 커밋한다(커밋하지 않으면 워크트리에서는 훅이 꺼진다).
