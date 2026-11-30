@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateCheckout } from './render.mjs';
-import { checkScaffoldWith, piiHits } from './scaffold.mjs';
+import { checkScaffoldWith, piiHits, planFiles } from './scaffold.mjs';
 import { validateTrace, parseTap, rowStatus } from './trace.mjs';
 import { validateDefend } from './defend.mjs';
 import { validatePitch } from './pitch.mjs';
@@ -96,9 +96,37 @@ test('scaffold: 경계값 1개, expect 누락, 개인정보 형태, seed 불일�
   assert.deepEqual(piiHits('관리번호 90001, 금액 -102'), []);
 });
 
+test('scaffold: 배포 폴더가 빌드 결과가 아니거나 규칙이 화면 코드를 import 하면 실패', () => {
+  const e = checkScaffoldWith(scaffoldFiles({
+    'wrangler.jsonc': '{ "assets": { "directory": "./app" } }',
+    'app/src/rules/index.js': "import React from 'react';\nexport function d1(row) {}",
+  }), decisions, '00017').join('\n');
+  assert.match(e, /\.\/dist/);
+  assert.match(e, /순수 함수/);
+});
+
+test('scaffold: 생성 계획은 React 화면 + 순수 JS 규칙이고, 필수 파일을 모두 만든다', () => {
+  const b = { meta: { practiceId: '00017', company: 'c', title: 't', oneLiner: 'o' }, modules: [{ no: 1, name: 'm1', plain: 'p', logic: 'l' }] };
+  const plan = new Map(planFiles(b, decisions, 'x').map((f) => [f.rel, f.content]));
+  const made = { 'app/data/seed.json': '{"meta":{"synthetic":true,"seed":17},"tables":{}}' }; // npm run seed 가 만든다
+  const missing = checkScaffoldWith({ exists: (f) => plan.has(f) || f in made, read: (f) => plan.get(f) ?? made[f] ?? null }, decisions, '00017')
+    .filter((x) => !/fixture/.test(x));
+  assert.deepEqual(missing, []);
+  const pkg = JSON.parse(plan.get('package.json'));
+  assert.match(pkg.packageManager, /^pnpm@/);
+  // vite 와 vitest 를 Vite+ 한 벌로 고정하지 않으면 테스트와 플러그인이 다른 사본을 쓴다
+  assert.match(plan.get('pnpm-workspace.yaml'), /vite@\*: npm:@voidzero-dev\/vite-plus-core@[\d.]+\n  vitest@\*: [\d.]+/);
+  assert.ok(![...plan.values()].some((c) => /npm (run|test)\b/.test(c.replaceAll('pnpm ', ''))));
+  for (const dep of ['react', 'react-dom', '@base-ui/react']) assert.ok(pkg.dependencies[dep], dep);
+  assert.ok(plan.has('app/src/modules/m1.tsx'));
+  assert.ok(!/react|\.tsx/.test(plan.get('app/src/rules/index.js').replace(/^\/\/.*$/gm, '')));
+});
+
 test('trace: TAP 파싱 — 통과·실패·TODO', () => {
   const r = parseTap('ok 1 - D1 a\nnot ok 2 - D2 b\n  ok 3 - D3 c # TODO later\n');
   assert.deepEqual(r, { 'D1 a': 'pass', 'D2 b': 'fail', 'D3 c': 'todo' });
+  // Vitest tap-flat: 파일 경로와 시간이 붙어도 테스트 이름으로 읽는다
+  assert.deepEqual(parseTap('ok 1 - tests/invariants.test.mjs > D1 a # time=1.20ms\nnot ok 2 - tests/invariants.test.mjs > D2 b > c # time=3ms\n'), { 'D1 a': 'pass', 'D2 b > c': 'fail' });
   assert.equal(rowStatus({ tests: ['t::D2 b'] }, r), 'fail');
   assert.equal(rowStatus({ tests: ['t::없는 테스트'] }, r), 'fail');
   assert.equal(rowStatus({ tests: [] }, r), 'untested');

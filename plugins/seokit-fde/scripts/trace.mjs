@@ -3,7 +3,7 @@
 //
 //   node trace.mjs <projectDir> [--no-run]
 //     - 코드 경로·심볼·테스트 이름이 실제로 있는지 디스크에서 확인한다.
-//     - 기본으로 테스트를 실제 실행(node --test, TAP)해 행마다 통과/실패를 붙인다. 결과는 trace.json 의 run 에 남는다.
+//     - 기본으로 테스트를 실제 실행(vp test, 없으면 node --test)해 행마다 통과/실패를 붙인다. 결과는 trace.json 의 run 에 남는다.
 //     - 실패한 테스트는 숨기지 않는다: analysis.md 와 pitch 에 그대로 노출된다.
 
 import fs from 'node:fs';
@@ -13,13 +13,14 @@ import { spawnSync } from 'node:child_process';
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
 
-// TAP(node --test) → { name: 'pass'|'fail'|'todo'|'skip' }
+// TAP(vp test 의 tap-flat 또는 node --test) → { name: 'pass'|'fail'|'todo'|'skip' }
 export function parseTap(text) {
   const out = {};
   for (const line of String(text).split('\n')) {
     const m = line.match(/^\s*(not ok|ok) \d+ - (.*?)(\s+#\s*(TODO|SKIP)\b.*)?$/i);
     if (!m) continue;
-    const name = m[2].trim();
+    // Vitest 는 "파일 > 이름 # time=1ms" 로 적는다. 추적표는 테스트 이름만 쓴다.
+    const name = m[2].replace(/\s+#\s*time=\S+\s*$/, '').replace(/^\S+\.test\.\w+ > /, '').trim();
     const st = m[4] ? m[4].toLowerCase() : m[1] === 'ok' ? 'pass' : 'fail';
     // 같은 이름이 여러 번이면 실패를 우선한다
     if (out[name] !== 'fail') out[name] = st;
@@ -165,13 +166,21 @@ export function loadTraceCtx(dir) {
   return { brief, decisions, read };
 }
 
+const readText = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+
 function runTests(dir, doc) {
   const files = [...new Set(doc.rows.flatMap((r) => (r.tests ?? []).map((t) => splitTest(t)[0])).filter(Boolean))];
   if (!files.length) return null;
-  const res = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: dir, encoding: 'utf8' });
+  // 과제가 Vite+ 를 쓰면 그 프로젝트에 고정된 vp 로, 아니면 node --test 로 돌린다.
+  const win = process.platform === 'win32';
+  const vp = path.join(path.resolve(dir), 'node_modules', '.bin', win ? 'vp.cmd' : 'vp');
+  const usesVp = /"vite-plus"\s*:/.test(readText(path.join(dir, 'package.json')));
+  if (usesVp && !fs.existsSync(vp)) throw new Error('node_modules 에 vp 가 없음 — pnpm install 먼저 (테스트를 실행하지 않고 결과를 적지 않는다)');
+  const [cmd, args] = usesVp ? [vp, ['test', '--reporter=tap-flat', ...files]] : [process.execPath, ['--test', '--test-reporter=tap', ...files]];
+  const res = spawnSync(cmd, args, { cwd: path.resolve(dir), encoding: 'utf8', shell: usesVp && win });
   const results = parseTap(res.stdout);
   const vals = Object.values(results);
-  return { at: new Date().toISOString(), cmd: `node --test ${files.join(' ')}`, pass: vals.filter((v) => v === 'pass').length, fail: vals.filter((v) => v === 'fail').length, results };
+  return { at: new Date().toISOString(), cmd: `${usesVp ? 'vp test' : 'node --test'} ${files.join(' ')}`, pass: vals.filter((v) => v === 'pass').length, fail: vals.filter((v) => v === 'fail').length, results };
 }
 
 function main() {

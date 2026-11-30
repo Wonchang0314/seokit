@@ -23,7 +23,7 @@ node "$S/fde-ledger.mjs" require <dir> trace
 코드를 읽어 `.fde/trace.json` 을 쓴다. 메인 컨텍스트에서 파일을 통째로 읽지 말고 `grep` 으로 찾는다.
 - 규칙 함수: `grep -n "export function" app/src/rules/index.js`
 - 테스트 이름: `grep -nE "test\(" tests/*.test.mjs`
-- 화면 라우트: `app/src/modules/index.js`. 라우트는 `#/m<번호>` 형식이다.
+- 화면 라우트: `app/src/modules/index.ts`. 라우트는 `#/m<번호>` 형식이다.
 
 행을 만드는 기준:
 

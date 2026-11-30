@@ -134,7 +134,7 @@ const HINT = {
   brief: '실습 문서를 요약하고 장부를 연다',
   checkin: '오늘의 약속(받을 사람·완료 조건·기한·보류)을 쓴다',
   decide: '설계 갈림길마다 선택·근거·버린 안·반증 조건을 먼저 쓰고 반박을 견딘다',
-  scaffold: '정적 SPA 뼈대·경계값 fixture·faker 시드·RED 테스트를 만든다',
+  scaffold: 'React 뼈대·경계값 fixture·faker 시드·RED 테스트를 만든다',
   trace: '요구→모듈→코드→테스트→화면을 잇고 테스트를 실제로 돌린다',
   checkout: '아침 약속과 실제 결과를 대조하고 재합의·학습을 남긴다',
   defend: '고객 실무 책임자·선임 FDE 질문에 내 말로 답한다',

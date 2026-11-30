@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 고정 스택 뼈대 생성기: 정적 SPA + 브라우저 저장(localStorage) + Workers 정적 배포 + faker 시드.
+// 고정 스택 뼈대 생성기: React SPA(Vite+ + Base UI + Tailwind, pnpm) + 브라우저 저장(localStorage) + Workers 정적 배포 + faker 시드.
 //
 //   node scaffold.mjs gen   <projectDir>   # .fde/brief.json + decisions.json → app/ seed/ tests/ verify.mjs ...
 //   node scaffold.mjs check <projectDir>   # 뼈대·시드·RED 목록이 결정 기록과 맞는지 검사 (exit 1 = 미완)
 //
 // 원칙
 // - 이미 있는 파일은 덮어쓰지 않는다. 예외: GENERATED 표시 파일(app/src/decisions.js)은 decisions.json 에서 다시 만든다.
-// - 판정 규칙은 화면과 분리된 순수 함수(app/src/rules/). judgment 결정 하나 = 함수 하나 = RED 테스트 하나.
+// - 판정 규칙은 React 를 모르는 순수 JS 함수(app/src/rules/index.js). 테스트는 vp test(Vitest)로 규칙만 부른다.
+//   judgment 결정 하나 = 함수 하나 = RED 테스트 하나.
 // - 경계값은 손으로 쓴 seed/fixtures.json 에만 있다. 행마다 proves(증명하는 결정)·why·expect(기대 판정)를 단다.
 //   대량 행은 seed/generate.mjs 가 faker.seed(<실습번호>) + 고정 기준일로 만든다 → 실행마다 같은 숫자.
 
@@ -40,12 +41,13 @@ export function piiHits(text) {
 export function checkScaffoldWith(files, decisions, practiceId) {
   const e = [];
   const REQUIRED = [
-    'package.json', 'wrangler.jsonc', 'verify.mjs', 'runbook.md',
-    'app/index.html', 'app/styles.css', 'app/src/main.js', 'app/src/store.js', 'app/src/ui.js',
-    'app/src/decisions.js', 'app/src/rules/index.js', 'app/src/modules/index.js',
+    'package.json', 'pnpm-workspace.yaml', 'vite.config.ts', 'tsconfig.json', 'wrangler.jsonc', 'verify.mjs', 'runbook.md',
+    'app/index.html', 'app/src/main.tsx', 'app/src/app.tsx', 'app/src/store.ts', 'app/src/ui.tsx',
+    'app/src/ds/tokens.css', 'app/src/ds/ui/button.tsx',
+    'app/src/decisions.js', 'app/src/rules/index.js', 'app/src/modules/index.ts',
     'seed/fixtures.json', 'seed/generate.mjs', 'tests/invariants.test.mjs', 'app/data/seed.json',
   ];
-  for (const f of REQUIRED) if (!files.exists(f)) e.push(`${f} 없음${f === 'app/data/seed.json' ? ' — npm run seed' : ''}`);
+  for (const f of REQUIRED) if (!files.exists(f)) e.push(`${f} 없음${f === 'app/data/seed.json' ? ' — pnpm seed' : ''}`);
 
   const judg = judgmentDecisions(decisions);
   const allIds = new Set((decisions?.decisions ?? []).map((d) => d.id));
@@ -90,12 +92,17 @@ export function checkScaffoldWith(files, decisions, practiceId) {
       if (seed.meta?.synthetic !== true) e.push('seed.json meta.synthetic 이 true 가 아님');
       if (practiceId && seed.meta?.seed !== Number(practiceId)) e.push(`seed.json meta.seed 가 실습번호 ${Number(practiceId)} 가 아님`);
       const inSeed = new Set(Object.values(seed.tables ?? {}).flat().map((r) => r._fixture).filter(Boolean));
-      for (const r of fx?.rows ?? []) if (!inSeed.has(r.id)) e.push(`seed.json 에 fixture ${r.id} 가 없음 — npm run seed 다시`);
+      for (const r of fx?.rows ?? []) if (!inSeed.has(r.id)) e.push(`seed.json 에 fixture ${r.id} 가 없음 — pnpm seed 다시`);
     } catch { e.push('app/data/seed.json 이 JSON 이 아님'); }
   }
 
+  // 배포되는 폴더가 빌드 결과가 아니면 소스(.tsx)가 그대로 올라가 빈 화면이 된다.
+  const wranglerText = files.read('wrangler.jsonc');
+  if (wranglerText && !/"directory"\s*:\s*"\.\/dist"/.test(wranglerText)) e.push('wrangler.jsonc assets.directory 가 ./dist 가 아님');
+
   const testText = files.read('tests/invariants.test.mjs') ?? '';
   const rulesText = files.read('app/src/rules/index.js') ?? '';
+  if (/from\s+['"](react|react-dom|@base-ui)|\.tsx['"]/.test(rulesText)) e.push('rules/index.js 가 화면 코드를 import 함 — 규칙은 React 를 모르는 순수 함수여야 한다');
   for (const d of judg) {
     if (!new RegExp(`test\\(\\s*['"\`]${d.id} `).test(testText)) e.push(`tests/invariants.test.mjs 에 '${d.id} ...' 테스트 없음 (RED 목록)`);
     if (!new RegExp(`export function ${fnName(d.id)}\\b`).test(rulesText)) e.push(`rules/index.js 에 ${fnName(d.id)}() 없음`);
@@ -118,25 +125,59 @@ export function checkScaffold(dir) {
 // ---------- templates ----------
 const T = {};
 
+// Vite+ 는 vite 를 자체 코어로, vitest 를 한 벌로 고정해야 한다 → 세 버전은 함께 올린다.
+//   확인: pnpm exec vp toolchain vite-plus-core · pnpm exec vp toolchain vitest
+const PNPM = '12.23.0';
+const VITE_PLUS = '1.8.0';
+const VITE_PLUS_CORE = '8.3.8001';
+const VITEST = '5.1.1';
+
 T.packageJson = (id, slug) => js({
   name: `fde-${id}-${slug}`.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
   private: true,
   type: 'module',
+  packageManager: `pnpm@${PNPM}`,
+  engines: { node: '^22.18.0 || ^24.11.0 || >=26.0.0' },
   scripts: {
+    dev: 'vp dev',
+    build: 'vp build',
+    check: 'vp check',
+    fix: 'vp check --fix',
+    test: 'vp test',
     seed: 'node seed/generate.mjs',
-    test: "node --test 'tests/**/*.test.mjs'",
     verify: 'node verify.mjs',
-    dev: 'wrangler dev',
-    deploy: 'wrangler deploy',
+    preview: 'vp build && wrangler dev',
+    deploy: 'node verify.mjs && wrangler deploy',
   },
-  devDependencies: { '@faker-js/faker': '^9.0.0', wrangler: '^4.0.0' },
+  dependencies: { '@base-ui/react': '^1.9.0', react: '^19.3.0', 'react-dom': '^19.3.0' },
+  devDependencies: {
+    '@faker-js/faker': '^9.0.0',
+    '@tailwindcss/vite': '^4.3.0',
+    '@types/react': '^19.3.0',
+    '@types/react-dom': '^19.3.0',
+    '@vitejs/plugin-react': '^6.3.0',
+    tailwindcss: '^4.3.0',
+    'vite-plus': VITE_PLUS,
+    wrangler: '^4.0.0',
+  },
 }) + '\n';
 
+T.pnpmWorkspace = () => `# Vite+ 는 vite 를 자체 코어로, vitest 를 한 벌로 쓴다. vite-plus 를 올릴 때 함께 올린다.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@${VITE_PLUS_CORE}
+  vitest@*: ${VITEST}
+
+# 설치 스크립트는 실행하지 않는다 (공급망 위험). 실행이 꼭 필요한 패키지만 true 로 바꾼다.
+allowBuilds:
+  esbuild: false
+  workerd: false
+`;
+
 T.wrangler = (id, slug) => `{
-  // 정적 SPA 를 Workers 정적 자산으로 배포한다. 서버 코드·DB 없음 — 데이터는 브라우저(localStorage)에만 남는다.
+  // vp build 결과(dist)를 Workers 정적 자산으로 배포한다. 서버 코드·DB 없음 — 데이터는 브라우저(localStorage)에만 남는다.
   "name": "${`fde-${id}-${slug}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 60)}",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./app", "not_found_handling": "single-page-application" }
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
 }
 `;
 
@@ -146,61 +187,177 @@ T.indexHtml = (brief) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${brief.meta.company} · ${brief.meta.practiceId}</title>
-<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div id="app"><p class="boot">불러오는 중…</p></div>
-<script type="module" src="./src/main.js"></script>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
 `;
 
-T.styles = () => `:root{--bg:#f6f7f9;--panel:#fff;--ink:#16181d;--sub:#5d6470;--line:#e3e6eb;--accent:#2457d6;--accent-soft:#e7eefc;
---ok:#18794e;--ok-soft:#e2f4ea;--warn:#9a5b00;--warn-soft:#fdf0d8;--bad:#b42318;--bad-soft:#fde8e6;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121418;--panel:#1b1e24;--ink:#e9ebef;--sub:#a0a7b4;--line:#2c313a;
---accent:#89a7ff;--accent-soft:#1d2741;--ok:#5fd29a;--ok-soft:#14301f;--warn:#f0b061;--warn-soft:#33260f;--bad:#ff8a80;--bad-soft:#3a1715}}
-:root[data-theme=dark]{--bg:#121418;--panel:#1b1e24;--ink:#e9ebef;--sub:#a0a7b4;--line:#2c313a;--accent:#89a7ff;--accent-soft:#1d2741;
---ok:#5fd29a;--ok-soft:#14301f;--warn:#f0b061;--warn-soft:#33260f;--bad:#ff8a80;--bad-soft:#3a1715}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
-.boot{padding:40px;color:var(--sub)}
-.shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-.side{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto}
-.brand{font-weight:700;font-size:15px;margin:0 0 2px}.brand-sub{font:12px var(--mono);color:var(--sub);margin:0 0 18px}
-.nav a{display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;margin-bottom:2px}
-.nav a:hover{background:var(--bg)}.nav a[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.nav .no{font:12px var(--mono);color:var(--sub);margin-right:6px}
-.main{padding:24px 28px 60px;min-width:0}
-.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:16px}
-.banner{border:1px solid var(--warn);background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:10px 14px;margin-bottom:16px}
-.banner b{color:var(--warn)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
-h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}.muted{color:var(--sub)}
-.pill{display:inline-block;font:600 11px/1.7 var(--mono);padding:0 8px;border-radius:6px;white-space:nowrap}
-.ok{background:var(--ok-soft);color:var(--ok)}.warn{background:var(--warn-soft);color:var(--warn)}.bad{background:var(--bad-soft);color:var(--bad)}.info{background:var(--accent-soft);color:var(--accent)}
-.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--sub);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}
-td.num{text-align:right;font-variant-numeric:tabular-nums}tr.fixture td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
-button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
-button:hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-code{font:12px var(--mono);background:var(--accent-soft);color:var(--accent);padding:1px 5px;border-radius:4px}
-.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:24px;font-size:12px;color:var(--sub)}
-@media (max-width:760px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
-.nav{display:flex;gap:4px;overflow-x:auto}.nav a{white-space:nowrap}.main{padding:16px}}
-@media print{.side,.foot,button{display:none}.shell{display:block}}
+T.viteConfig = () => `import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  root: 'app',
+  plugins: [react(), tailwindcss()],
+  build: { outDir: '../dist', emptyOutDir: true },
+  // 테스트는 app 밖(tests/)에 있고 브라우저 없이 규칙만 부른다.
+  test: { root: '.', include: ['tests/**/*.test.mjs'], environment: 'node' },
+  fmt: {
+    singleQuote: true,
+    printWidth: 140,
+    // 생성물과 기록은 손대지 않는다. 시드는 바이트까지 같아야 한다.
+    ignorePatterns: ['.fde/**', 'pitch/**', 'dist/**', '**/*.md', 'app/data/**', 'app/src/decisions.js', 'pnpm-lock.yaml'],
+  },
+  lint: {
+    ignorePatterns: ['dist/**', '.fde/**', 'pitch/**'],
+    options: { typeAware: true, typeCheck: true },
+  },
+});
+`;
+
+T.tsconfig = () => js({
+  compilerOptions: {
+    target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'bundler', jsx: 'react-jsx',
+    strict: true, skipLibCheck: true, noEmit: true, allowJs: true, checkJs: false, resolveJsonModule: true, types: ['vite-plus/client'],
+  },
+  include: ['app/src'],
+}) + '\n';
+
+T.gitignore = () => `node_modules
+dist
+.wrangler
+`;
+
+T.tokens = () => `/*
+ * 디자인 토큰. 1층 원시값(--p-*)은 이 파일 안에서만, 화면은 2층 역할(--color-*)만 쓴다.
+ * Tailwind 기본 팔레트는 initial 로 지운다 — bg-blue-500 같은 클래스는 생성되지 않는다.
+ * 고객 브랜드가 정해지면 --p-brand 와 필요한 값만 바꾼다. 역할 이름은 바꾸지 않는다.
+ */
+@import "tailwindcss";
+
+:root {
+  --p-n0: #ffffff;
+  --p-n50: #f6f6f6;
+  --p-n100: #f0f0f0;
+  --p-n200: #e9e9e9;
+  --p-n300: #e0e0e0;
+  --p-n500: #868686;
+  --p-n600: #6a6a6a;
+  --p-n700: #545454;
+  --p-n800: #383838;
+  --p-n900: #1e1e1e;
+  --p-brand: #1e1e1e;
+  --p-red-50: #fcefee;
+  --p-red-600: #bd2226;
+  --p-red-700: #9c1a1e;
+  --p-amber-50: #fdf3dc;
+  --p-amber-700: #855300;
+}
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-canvas: var(--p-n50);
+  --color-surface: var(--p-n0);
+  --color-sunken: var(--p-n100);
+  --color-selected: var(--p-n200);
+  --color-line: var(--p-n300);
+  --color-line-strong: var(--p-n500);
+  --color-ink: var(--p-n900);
+  --color-ink-soft: var(--p-n700);
+  --color-ink-faint: var(--p-n600);
+  --color-action: var(--p-n900);
+  --color-action-hover: var(--p-n800);
+  --color-on-action: var(--p-n0);
+  --color-focus: var(--p-n900);
+  --color-brand: var(--p-brand); /* 셸에서만 */
+  --color-blocked: var(--p-red-600); /* 콘텐츠의 차단·오류 */
+  --color-blocked-hover: var(--p-red-700);
+  --color-blocked-tint: var(--p-red-50);
+  --color-hold: var(--p-amber-700); /* 보류·임시 결정 */
+  --color-hold-tint: var(--p-amber-50);
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-full: 9999px;
+  --shadow-pop: 0 8px 24px -8px rgb(0 0 0 / 0.24);
+
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  body {
+    position: relative; /* Base UI: iOS 26 Safari 배경막 */
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+  }
+  #root { isolation: isolate; } /* Base UI: 팝업 쌓임 맥락 분리 */
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+`;
+
+T.button = () => `import { Button as Base } from '@base-ui/react/button';
+import type { ComponentProps } from 'react';
+
+const base =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium select-none transition-colors duration-100 data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-sunken data-disabled:text-ink-faint';
+const size = { sm: 'h-7 px-2.5 text-xs', md: 'h-8 px-3 text-sm' };
+const variant = {
+  primary: 'border border-action bg-action text-on-action hover:not-data-disabled:bg-action-hover',
+  secondary: 'border border-line-strong bg-surface text-ink hover:not-data-disabled:bg-sunken',
+  ghost: 'border border-transparent text-ink-soft hover:not-data-disabled:bg-sunken hover:not-data-disabled:text-ink',
+  danger: 'border border-blocked bg-surface text-blocked hover:not-data-disabled:bg-blocked-tint',
+};
+type Props = Omit<ComponentProps<typeof Base>, 'className'> & { variant?: keyof typeof variant; size?: keyof typeof size };
+
+/** 기본값은 secondary. primary 는 화면에 하나만 두기 위해 명시해야 한다. */
+export function Button({ variant: v = 'secondary', size: s = 'md', ...props }: Props) {
+  return <Base className={[base, size[s], variant[v]].join(' ')} {...props} />;
+}
 `;
 
 T.store = (id) => `// 브라우저 저장소. 서버·DB 없음 — 데이터는 이 브라우저에만 남는다.
 // 저장이 막힌 환경(사생활 보호 창 등)에서도 화면은 시드로 동작해야 하므로 모든 접근을 try/catch 로 감싼다.
+export type Row = Record<string, any>;
+export type SeedMeta = { seed: number; refDate: string; synthetic: boolean; counts: Record<string, number> };
+export type State = { version: 1; seedMeta: SeedMeta; tables: Record<string, Row[]>; log: Row[] };
+export type Session = { state: State; persisted: boolean };
+
 const KEY = 'fde-${id}-v1';
+// glob 으로 받으면 시드가 아직 없을 때 빌드가 깨지지 않고 아래에서 안내할 수 있다.
+const SEEDS = import.meta.glob<{ meta: SeedMeta; tables: Record<string, Row[]> }>('../data/seed.json', { import: 'default' });
 
-export async function loadSeed() {
-  const res = await fetch('./data/seed.json', { cache: 'no-store' });
-  if (!res.ok) throw new Error('data/seed.json 없음 — npm run seed');
-  return res.json();
-}
-
-function read() {
+function read(): State | null {
   try {
     const raw = localStorage.getItem(KEY);
     return raw ? JSON.parse(raw) : null;
@@ -209,7 +366,7 @@ function read() {
   }
 }
 
-function write(state) {
+export function save(state: State): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
     return true;
@@ -218,19 +375,17 @@ function write(state) {
   }
 }
 
-export async function open() {
+export async function open(): Promise<Session> {
   const saved = read();
   if (saved) return { state: saved, persisted: true };
-  const seed = await loadSeed();
-  const state = { version: 1, seedMeta: seed.meta, tables: seed.tables, log: [] };
-  return { state, persisted: write(state) };
+  const load = SEEDS['../data/seed.json'];
+  if (!load) throw new Error('app/data/seed.json 없음 — pnpm seed');
+  const seed = await load();
+  const state: State = { version: 1, seedMeta: seed.meta, tables: seed.tables, log: [] };
+  return { state, persisted: save(state) };
 }
 
-export function save(state) {
-  return write(state);
-}
-
-export async function reset() {
+export async function reset(): Promise<Session> {
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -239,57 +394,84 @@ export async function reset() {
   return open();
 }
 
-export function download(filename, text, type = 'application/json') {
+export function download(filename: string, text: string, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  a.click();
+  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
   URL.revokeObjectURL(url);
 }
 
-export function toCsv(rows) {
+export function toCsv(rows: Row[]): string {
   if (!rows.length) return '';
   const cols = Object.keys(rows[0]).filter((k) => !k.startsWith('_'));
-  const cell = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+  const cell = (v: Row[string]) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
   return '\\ufeff' + [cols.map(cell).join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\\n');
 }
 `;
 
-T.ui = () => `// 작은 DOM 도우미. 프레임워크 없음 — 정적 배포·인계를 단순하게 유지한다.
-export function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'class') el.className = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
-  return el;
+T.ui = () => `// 모든 모듈이 같이 쓰는 화면 조각. 색·크기는 ds/tokens.css 의 역할 이름만 쓴다.
+import type { ComponentType, ReactNode } from 'react';
+import type * as Rules from './rules/index.js';
+import type { Row, State } from './store';
+
+export type ModuleMeta = { no: number; name: string; plain: string; logic: string; checks: string[]; evidenceIds: string[] };
+/** update 는 복사본을 고치게 하고, 저장과 다시 그리기를 함께 한다. state 를 직접 바꾸지 않는다. */
+export type ModuleProps = { state: State; update: (change: (draft: State) => void) => void; rules: typeof Rules };
+export type Module = { meta: ModuleMeta; View: ComponentType<ModuleProps> };
+
+const TONE = {
+  neutral: 'border-line text-ink-soft',
+  hold: 'border-transparent bg-hold-tint text-hold',
+  blocked: 'border-transparent bg-blocked-tint text-blocked',
+};
+export function Pill({ tone = 'neutral', children }: { tone?: keyof typeof TONE; children: ReactNode }) {
+  return <span className={'inline-flex h-6 items-center rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap ' + TONE[tone]}>{children}</span>;
 }
 
-export const pill = (text, tone = 'info') => h('span', { class: 'pill ' + tone }, text);
+export function Card({ children }: { children: ReactNode }) {
+  return <section className="flex flex-col gap-2 rounded-md border border-line bg-surface p-4">{children}</section>;
+}
 
 const fmt = new Intl.NumberFormat('ko-KR');
-export const won = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : fmt.format(Number(n)));
+export const won = (n: unknown) => (n == null || Number.isNaN(Number(n)) ? '—' : fmt.format(Number(n)));
 
-// columns: [{ key, label, num?: bool, render?: (row) => Node|string }]
-export function table(rows, columns, { limit = 200 } = {}) {
-  const head = h('tr', {}, columns.map((c) => h('th', {}, c.label ?? c.key)));
-  const body = rows.slice(0, limit).map((r) =>
-    h('tr', { class: r._fixture ? 'fixture' : null, title: r._fixture ? '경계값 fixture ' + r._fixture : null },
-      columns.map((c) => h('td', { class: c.num ? 'num' : null }, c.render ? c.render(r) : c.num ? won(r[c.key]) : r[c.key] ?? '—'))));
-  const more = rows.length > limit ? h('p', { class: 'muted' }, '외 ' + (rows.length - limit) + '행') : null;
-  return h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, head), h('tbody', {}, body)), more);
+export type Column = { key: string; label?: string; num?: boolean; render?: (row: Row) => ReactNode };
+export function DataTable({ rows, columns, limit = 200 }: { rows: Row[]; columns: Column[]; limit?: number }) {
+  return (
+    <div className="overflow-x-auto rounded-md border border-line bg-surface">
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr className="bg-sunken text-xs text-ink-soft">
+            {columns.map((c) => <th key={c.key} className={'h-9 px-3 font-semibold ' + (c.num ? 'text-right' : 'text-left')}>{c.label ?? c.key}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, limit).map((r, i) => (
+            <tr key={r.id ?? i} className="border-t border-line hover:bg-canvas" title={r._fixture ? '경계값 fixture ' + r._fixture : undefined}>
+              {columns.map((c, n) => (
+                <td key={c.key} className={'h-9 px-3 ' + (c.num ? 'text-right ' : '') + (r._fixture && n === 0 ? 'shadow-[inset_3px_0_var(--color-hold)]' : '')}>
+                  {c.render ? c.render(r) : c.num ? won(r[c.key]) : (r[c.key] ?? '—')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > limit && <p className="p-3 text-sm text-ink-faint">외 {rows.length - limit}행</p>}
+    </div>
+  );
 }
 
-// 아직 구현 전인 모듈 화면. 무엇을 만들어야 하는지(brief 의 로직·검증)를 그대로 보여 준다.
-export function placeholder(meta) {
-  return h('div', { class: 'card' },
-    h('h2', {}, meta.name, ' ', pill('구현 전', 'warn')),
-    h('p', {}, meta.plain),
-    h('p', { class: 'muted' }, '지켜야 할 로직: ', meta.logic),
-    meta.checks?.length ? h('ul', {}, meta.checks.map((c) => h('li', {}, c))) : null,
-    meta.evidenceIds?.length ? h('p', { class: 'muted' }, '근거 자료: ', meta.evidenceIds.join(', ')) : null);
+/** 아직 구현 전인 모듈 화면. 무엇을 만들어야 하는지(brief 의 로직·검증)를 그대로 보여 준다. */
+export function Placeholder({ meta }: { meta: ModuleMeta }) {
+  return (
+    <Card>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">{meta.name} <Pill tone="hold">구현 전</Pill></h2>
+      <p>{meta.plain}</p>
+      <p className="text-ink-soft">지켜야 할 로직: {meta.logic}</p>
+      {meta.checks.length > 0 && <ul className="list-disc pl-5 text-sm">{meta.checks.map((c) => <li key={c}>{c}</li>)}</ul>}
+      {meta.evidenceIds.length > 0 && <p className="text-sm text-ink-faint">근거 자료: {meta.evidenceIds.join(', ')}</p>}
+    </Card>
+  );
 }
 `;
 
@@ -302,7 +484,7 @@ export const DECISIONS = ${js((decisions.decisions ?? []).map((d) => ({
 })))};
 `;
 
-T.rules = (decisions) => `// 판정 규칙 — 화면과 분리된 순수 함수. judgment 결정 하나 = 함수 하나.
+T.rules = (decisions) => `// 판정 규칙 — React 를 모르는 순수 함수. 화면 코드를 import 하지 않는다. judgment 결정 하나 = 함수 하나.
 // 입력은 seed/fixtures.json 의 row 와 같은 모양, 출력은 fixture 의 expect.<결정ID> 와 같은 모양.
 // 구현은 tests/invariants.test.mjs 를 RED → GREEN 으로 만드는 순서로 한다 (tdd 스킬).
 ${judgmentDecisions(decisions).map((d) => `
@@ -315,87 +497,130 @@ ${judgmentDecisions(decisions).map((d) => `
 export function ${fnName(d.id)}(row) {
   throw new Error('미구현: ${d.id}');
 }
-`).join('')}`;
+`).join('') || '\nexport {};\n'}`;
 
-T.moduleFile = (m) => `import { placeholder } from '../ui.js';
+T.moduleFile = (m) => `import { Placeholder, type ModuleMeta, type ModuleProps } from '../ui';
 
-export const meta = ${js({ no: m.no, name: plain(m.name), plain: plain(m.plain), logic: plain(m.logic), checks: (m.checks ?? []).map(plain), evidenceIds: m.evidenceIds ?? [] })};
+export const meta: ModuleMeta = ${js({ no: m.no, name: plain(m.name), plain: plain(m.plain), logic: plain(m.logic), checks: (m.checks ?? []).map(plain), evidenceIds: m.evidenceIds ?? [] })};
 
-// ctx: { state, save(), rules, ui } — state.tables.<테이블> 이 시드/저장 데이터다.
-export function render(root, ctx) {
-  root.append(placeholder(meta));
+// state.tables.<테이블> 이 시드/저장 데이터, rules.<결정ID> 가 판정 함수다.
+export function View(_props: ModuleProps) {
+  return <Placeholder meta={meta} />;
 }
 `;
 
-T.modulesIndex = (modules) => `${modules.map((m) => `import * as m${m.no} from './m${m.no}.js';`).join('\n')}
+T.modulesIndex = (modules) => `import type { Module } from '../ui';
+${modules.map((m) => `import * as m${m.no} from './m${m.no}';`).join('\n')}
 
-// 화면 순서 = brief 의 모듈 순서. 새 화면은 여기 추가한다.
-export const MODULES = [${modules.map((m) => `m${m.no}`).join(', ')}];
+// 화면 순서 = brief 의 모듈 순서. 새 화면은 여기 추가한다. 라우트는 #/m<번호>.
+export const MODULES: Module[] = [${modules.map((m) => `m${m.no}`).join(', ')}];
 `;
 
-T.main = () => `import { PRACTICE, DECISIONS } from './decisions.js';
-import { MODULES } from './modules/index.js';
+T.main = () => `import { createRoot } from 'react-dom/client';
+import './ds/tokens.css';
+import { App } from './app';
+
+createRoot(document.getElementById('root')!).render(<App />);
+`;
+
+T.app = () => `import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { PRACTICE, DECISIONS } from './decisions.js';
+import { Button } from './ds/ui/button';
+import { MODULES } from './modules';
 import * as rules from './rules/index.js';
-import * as store from './store.js';
-import * as ui from './ui.js';
+import * as store from './store';
+import { Card, Pill } from './ui';
 
-const { h, pill } = ui;
-const root = document.getElementById('app');
-let session = null;
+// decisions.js 는 생성물이라 null 뿐인 열이 생긴다. 쓰는 모양을 여기서 고정한다.
+const PROVISIONAL = (DECISIONS as { id: string; question: string; status: string; assumeNow: string | null; unblockBy: string | null }[]).filter((d) => d.status === 'provisional');
 
-const rowCount = (tables) => Object.values(tables ?? {}).reduce((n, rows) => n + rows.length, 0);
-
-function provisionalBanner() {
-  const prov = DECISIONS.filter((d) => d.status === 'provisional');
-  if (!prov.length) return null;
-  return h('div', { class: 'banner', role: 'status' },
-    h('b', {}, '임시 결정 ' + prov.length + '건 위에서 동작합니다. '),
-    prov.map((d) => h('div', {}, d.id + ' · ' + d.question + ' → 지금 가정: ' + d.assumeNow + ' (확정 조건: ' + d.unblockBy + ')')));
+/** 한 모듈의 오류(미구현 규칙 포함)가 앱 전체를 비우지 않게 막는다. */
+class ModuleBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <Card><div className="flex items-center gap-2"><Pill tone="blocked">오류</Pill> {this.state.error.message}</div></Card>;
+  }
 }
 
-function layout(current) {
+/** 확정되지 않은 결정은 숨길 수 없다. 이 띠를 지우지 않는다. */
+function ProvisionalBanner() {
+  if (!PROVISIONAL.length) return null;
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded-md border border-hold bg-hold-tint px-3 py-2 text-sm">
+      <b className="text-hold">임시 결정 {PROVISIONAL.length}건 위에서 동작합니다.</b>
+      {PROVISIONAL.map((d) => <div key={d.id}>{d.id} · {d.question} → 지금 가정: {d.assumeNow} (확정 조건: {d.unblockBy})</div>)}
+    </div>
+  );
+}
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener('hashchange', cb);
+  return () => window.removeEventListener('hashchange', cb);
+};
+
+export function App() {
+  const hash = useSyncExternalStore(subscribeHash, () => location.hash);
+  const [session, setSession] = useState<store.Session | null>(null);
+  const [failed, setFailed] = useState('');
+  useEffect(() => {
+    store.open().then(setSession, (err: Error) => setFailed(err.message));
+  }, []);
+
+  if (failed) return <p className="p-10 text-blocked">시작 실패: {failed}</p>;
+  if (!session) return <p className="p-10 text-ink-faint">불러오는 중…</p>;
+
   const { state, persisted } = session;
-  const meta = state.seedMeta ?? {};
-  const nav = h('nav', { class: 'nav' }, MODULES.map((m) =>
-    h('a', { href: '#/m' + m.meta.no, 'aria-current': m === current ? 'page' : null }, h('span', { class: 'no' }, String(m.meta.no).padStart(2, '0')), m.meta.name)));
-  const view = h('div', {});
-  const ctx = { state, save: () => store.save(state), rules, ui };
-  try {
-    current.render(view, ctx);
-  } catch (err) {
-    view.append(h('div', { class: 'card' }, pill('오류', 'bad'), ' ', err.message));
-  }
-  return h('div', { class: 'shell' },
-    h('aside', { class: 'side' }, h('p', { class: 'brand' }, PRACTICE.company), h('p', { class: 'brand-sub' }, '실습 ' + PRACTICE.id), nav),
-    h('main', { class: 'main' },
-      h('div', { class: 'topbar' },
-        h('div', {}, h('h1', {}, current.meta.name), h('div', { class: 'muted' }, PRACTICE.oneLiner)),
-        h('div', {}, pill('합성 데이터 · seed ' + meta.seed + ' · ' + rowCount(state.tables) + '행', 'info'), ' ', persisted ? null : pill('저장 안 됨 — 이 창을 닫으면 사라집니다', 'warn'))),
-      provisionalBanner(),
-      view,
-      h('div', { class: 'foot' },
-        h('button', { onclick: async () => { session = await store.reset(); route(); } }, '시드로 초기화'),
-        h('button', { onclick: () => store.download('fde-' + PRACTICE.id + '-data.json', JSON.stringify(state, null, 2)) }, '데이터 내보내기'),
-        h('span', {}, '실제 고객 데이터가 아닌 비식별 합성 데이터입니다. 입력값은 이 브라우저에만 저장됩니다.'))));
-}
-
-function route() {
-  const no = Number((location.hash.match(/^#\\/m(\\d+)/) ?? [])[1]);
+  const no = Number(hash.match(/^#\\/m(\\d+)/)?.[1]);
   const current = MODULES.find((m) => m.meta.no === no) ?? MODULES[0];
-  root.replaceChildren(layout(current));
-}
+  const rowCount = Object.values(state.tables).reduce((n, rows) => n + rows.length, 0);
+  const update = (change: (draft: store.State) => void) => {
+    const draft = structuredClone(state);
+    change(draft);
+    setSession({ state: draft, persisted: store.save(draft) });
+  };
 
-async function boot() {
-  try {
-    session = await store.open();
-    window.addEventListener('hashchange', route);
-    route();
-  } catch (err) {
-    root.replaceChildren(h('p', { class: 'boot' }, '시작 실패: ' + err.message));
-  }
+  return (
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <aside className="shrink-0 border-line bg-surface max-md:border-b md:sticky md:top-0 md:h-dvh md:w-56 md:overflow-y-auto md:border-r">
+        <div className="px-4 py-3">
+          <p className="text-lg font-bold text-brand">{PRACTICE.company}</p>
+          <p className="text-xs text-ink-faint">실습 {PRACTICE.id}</p>
+        </div>
+        <nav aria-label="업무" className="flex overflow-x-auto pb-2 md:flex-col">
+          {MODULES.map(({ meta }) => {
+            const on = meta.no === current.meta.no;
+            return (
+              <a key={meta.no} href={'#/m' + meta.no} aria-current={on ? 'page' : undefined}
+                className={'flex min-h-9 items-center gap-2 px-4 py-2 text-sm max-md:whitespace-nowrap ' + (on ? 'bg-selected font-semibold shadow-[inset_3px_0_var(--color-brand)]' : 'text-ink-soft hover:bg-sunken')}>
+                <span className="text-xs text-ink-faint">{String(meta.no).padStart(2, '0')}</span>{meta.name}
+              </a>
+            );
+          })}
+        </nav>
+      </aside>
+      <main className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0"><h1 className="text-xl font-semibold">{current.meta.name}</h1><p className="text-sm text-ink-faint">{PRACTICE.oneLiner}</p></div>
+          <div className="flex flex-wrap gap-2">
+            <Pill>합성 데이터 · seed {state.seedMeta.seed} · {rowCount}행</Pill>
+            {!persisted && <Pill tone="hold">저장 안 됨 — 이 창을 닫으면 사라집니다</Pill>}
+          </div>
+        </header>
+        <ProvisionalBanner />
+        <ModuleBoundary key={current.meta.no}><current.View state={state} update={update} rules={rules} /></ModuleBoundary>
+        <footer className="mt-auto flex flex-wrap items-center gap-2 pt-4 text-xs text-ink-faint">
+          <Button size="sm" onClick={() => store.reset().then(setSession, (err: Error) => setFailed(err.message))}>시드로 초기화</Button>
+          <Button size="sm" onClick={() => store.download('fde-' + PRACTICE.id + '-data.json', JSON.stringify(state, null, 2))}>데이터 내보내기</Button>
+          <span>실제 고객 데이터가 아닌 비식별 합성 데이터입니다. 입력값은 이 브라우저에만 저장됩니다.</span>
+        </footer>
+      </main>
+    </div>
+  );
 }
-
-boot();
 `;
 
 T.fixtures = (id, decisions) => js({
@@ -455,9 +680,8 @@ console.log('seed ' + SEED + ' · ' + Object.entries(out.meta.counts).map(([k, v
 
 T.tests = (decisions) => `// RED 목록 — fde-decide 의 judgment 결정마다 테스트 하나. 기대값은 seed/fixtures.json 의 expect 에 있다.
 // 테스트 이름은 결정 ID 로 시작한다: fde-trace 가 이 이름으로 요구 → 코드 → 테스트를 잇는다.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { expect, test } from 'vite-plus/test';
 import * as rules from '../app/src/rules/index.js';
 
 const fixtures = JSON.parse(fs.readFileSync(new URL('../seed/fixtures.json', import.meta.url), 'utf8'));
@@ -466,13 +690,13 @@ ${judgmentDecisions(decisions).map((d) => `
 test(${JSON.stringify(`${d.id} ${d.invariant}`)}, () => {
   // 검증: ${oneLine(d.verify)}
   const rows = proving('${d.id}');
-  assert.ok(rows.length >= 2, '${d.id} 경계값 fixture 가 2개 미만');
-  for (const f of rows) assert.deepEqual(rules.${fnName(d.id)}(f.row), f.expect['${d.id}'], f.id + ': ' + f.why);
+  expect(rows.length, '${d.id} 경계값 fixture 가 2개 미만').toBeGreaterThanOrEqual(2);
+  for (const f of rows) expect(rules.${fnName(d.id)}(f.row), f.id + ': ' + f.why).toEqual(f.expect['${d.id}']);
 });
 `).join('')}`;
 
-T.verify = () => `// 제출 전 한 번에 확인: ① fixture 모양 ② 시드 재현성(같은 seed → 같은 바이트) ③ 테스트.
-//   node verify.mjs
+T.verify = () => `// 제출 전 한 번에 확인: ① fixture 모양 ② 시드 재현성(같은 seed → 같은 바이트) ③ 테스트 ④ 검사(포맷·린트·타입) ⑤ 빌드.
+//   pnpm verify
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -492,16 +716,21 @@ if (fx.rows.length) ok(fx.rows.length + '개 경계값 행'); else bad('경계�
 console.log('2. 시드 재현성');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'seed-')), 'seed.json');
 execFileSync(process.execPath, ['seed/generate.mjs', '--out', tmp], { stdio: 'ignore' });
-if (!fs.existsSync('app/data/seed.json')) bad('app/data/seed.json 없음 — npm run seed');
+if (!fs.existsSync('app/data/seed.json')) bad('app/data/seed.json 없음 — pnpm seed');
 else if (fs.readFileSync(tmp, 'utf8') === fs.readFileSync('app/data/seed.json', 'utf8')) ok('다시 생성해도 app/data/seed.json 과 같다');
-else bad('다시 생성한 시드가 app/data/seed.json 과 다르다 — npm run seed 후 커밋했나, 생성기에 고정 안 된 값이 있나');
+else bad('다시 생성한 시드가 app/data/seed.json 과 다르다 — pnpm seed 후 커밋했나, 생성기에 고정 안 된 값이 있나');
 
-console.log('3. 테스트');
-try {
-  execFileSync(process.execPath, ['--test', 'tests/**/*.test.mjs'], { stdio: 'inherit' });
-  ok('전부 통과');
-} catch {
-  bad('실패한 테스트가 있음');
+// 전역 vp 가 아니라 이 프로젝트에 고정된 vp 를 쓴다.
+const vp = path.join('node_modules', '.bin', process.platform === 'win32' ? 'vp.cmd' : 'vp');
+const STEPS = [['3. 테스트', ['test']], ['4. 포맷·린트·타입', ['check']], ['5. 빌드', ['build']]];
+for (const [label, args] of STEPS) {
+  console.log(label);
+  try {
+    execFileSync(vp, args, { stdio: 'inherit', shell: process.platform === 'win32' });
+    ok('vp ' + args.join(' '));
+  } catch {
+    bad('vp ' + args.join(' ') + ' 실패');
+  }
 }
 
 console.log(failed ? '\\n미통과 ' + failed + '건' : '\\n모두 통과');
@@ -515,13 +744,25 @@ ${brief.meta.oneLiner}
 ## 실행
 
 \`\`\`bash
-npm install          # @faker-js/faker, wrangler (개발 도구만)
-npm run seed         # app/data/seed.json 생성 (seed ${Number(brief.meta.practiceId)} 고정 → 항상 같은 데이터)
-npm test             # 판정 규칙 테스트
-npm run verify       # fixture · 시드 재현성 · 테스트 한 번에
-npm run dev          # 로컬 미리보기 (wrangler dev)
-npm run deploy       # Workers 정적 배포
+npm install -g pnpm  # 처음 한 번. Node ^22.18 · ^24.11 · 26 이상
+pnpm install
+pnpm seed            # app/data/seed.json 생성 (seed ${Number(brief.meta.practiceId)} 고정 → 항상 같은 데이터)
+pnpm dev             # 개발 서버
+pnpm test            # 판정 규칙 테스트
+pnpm check           # 포맷 · 린트 · 타입 (고치기: pnpm fix)
+pnpm verify          # fixture · 시드 재현성 · 테스트 · 검사 · 빌드 한 번에
+pnpm preview         # 빌드 결과를 Workers 환경으로 미리보기
+pnpm run deploy      # verify 통과 후 배포. run 을 빼면 pnpm 내장 명령이 돈다
 \`\`\`
+
+## 어디를 고치나
+
+| 고칠 것 | 파일 |
+|---|---|
+| 판정 규칙 | \`app/src/rules/index.js\` (React 를 모르는 순수 함수) |
+| 화면 | \`app/src/modules/m<번호>.tsx\` |
+| 색·글자·크기 | \`app/src/ds/tokens.css\` |
+| Base UI 래퍼 | \`app/src/ds/ui/\` |
 
 ## 데이터
 
@@ -530,7 +771,7 @@ npm run deploy       # Workers 정적 배포
 
 ## 임시 결정
 
-화면 상단 노란 띠가 아직 확정되지 않은 결정과 지금 적용 중인 가정이다. 확정되면 \`.fde/decisions.json\` 을 고치고 \`scaffold.mjs gen\` 으로 \`app/src/decisions.js\` 를 다시 만든다.
+화면 상단 호박색 띠가 아직 확정되지 않은 결정과 지금 적용 중인 가정이다. 확정되면 \`.fde/decisions.json\` 을 고치고 \`scaffold.mjs gen\` 으로 \`app/src/decisions.js\` 를 다시 만든다.
 `;
 
 // ---------- gen ----------
@@ -541,15 +782,21 @@ export function planFiles(brief, decisions, slug) {
     ['wrangler.jsonc', T.wrangler(id, slug)],
     ['runbook.md', T.runbook(brief)],
     ['verify.mjs', T.verify()],
+    ['pnpm-workspace.yaml', T.pnpmWorkspace()],
+    ['vite.config.ts', T.viteConfig()],
+    ['tsconfig.json', T.tsconfig()],
+    ['.gitignore', T.gitignore()],
     ['app/index.html', T.indexHtml(brief)],
-    ['app/styles.css', T.styles()],
-    ['app/src/main.js', T.main()],
-    ['app/src/store.js', T.store(id)],
-    ['app/src/ui.js', T.ui()],
+    ['app/src/main.tsx', T.main()],
+    ['app/src/app.tsx', T.app()],
+    ['app/src/store.ts', T.store(id)],
+    ['app/src/ui.tsx', T.ui()],
+    ['app/src/ds/tokens.css', T.tokens()],
+    ['app/src/ds/ui/button.tsx', T.button()],
     ['app/src/decisions.js', T.decisionsJs(brief, decisions), { generated: true }],
     ['app/src/rules/index.js', T.rules(decisions)],
-    ['app/src/modules/index.js', T.modulesIndex(brief.modules)],
-    ...brief.modules.map((m) => [`app/src/modules/m${m.no}.js`, T.moduleFile(m)]),
+    ['app/src/modules/index.ts', T.modulesIndex(brief.modules)],
+    ...brief.modules.map((m) => [`app/src/modules/m${m.no}.tsx`, T.moduleFile(m)]),
     ['seed/fixtures.json', T.fixtures(id, decisions)],
     ['seed/generate.mjs', T.generate(id)],
     ['tests/invariants.test.mjs', T.tests(decisions)],

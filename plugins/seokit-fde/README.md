@@ -9,7 +9,7 @@ FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마�
 /plugin install seokit-fde@frontend-development-plugin
 ```
 
-스크립트는 Node 18+ 만 쓴다(의존성 없음). `fde-scaffold` 가 만드는 과제 프로젝트는 `npm install` 로 `@faker-js/faker`·`wrangler` 를 받는다.
+스크립트는 Node 18+ 만 쓴다(의존성 없음). `fde-scaffold` 가 만드는 과제 프로젝트는 pnpm 이 필요하고(Node ^22.18 · ^24.11 · 26 이상) `pnpm install` 로 React·Base UI·Vite+·`@faker-js/faker`·`wrangler` 를 받는다.
 
 ## 하루 흐름
 
@@ -26,7 +26,7 @@ FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마�
 | fde-brief | ✅ | Claude (서브에이전트) | `.fde/brief.html` |
 | fde-checkin | ✅ | 학습자 메모 → Claude 가 빈칸만 질문 | `.fde/checkin-YYYYMMDD.html` |
 | fde-decide | ✅ | 학습자 → Claude 가 선임 FDE 로 반박, 통과 전 다음 단계 차단 | `.fde/decisions.md` |
-| fde-scaffold | ✅ | Claude 뼈대 / 경계값 기대값은 학습자 확인 | `app/` `seed/` `tests/` `verify.mjs` (정적 SPA + 브라우저 저장, Workers 정적 배포, RED 목록) |
+| fde-scaffold | ✅ | Claude 뼈대 / 경계값 기대값은 학습자 확인 | `app/` `seed/` `tests/` `verify.mjs` (React SPA + Base UI, pnpm + Vite+, 브라우저 저장, Workers 정적 배포, RED 목록) |
 | fde-trace | ✅ | Claude (테스트는 실제 실행) | `analysis.md` (요구→모듈→코드→테스트→화면) |
 | fde-checkout | ✅ | Claude 증거 수집 / 판정·수용·재합의·학습은 학습자 | `.fde/checkout-YYYYMMDD.html` |
 | fde-defend | ✅ | 학습자 답변 / Claude 가 고객 실무 책임자·선임 FDE 역할로 질문·판정 | `.fde/defend-YYYYMMDD.md` |

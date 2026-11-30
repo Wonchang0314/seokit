@@ -31,7 +31,7 @@ node "$S/fde-ledger.mjs" require <dir> checkout
 
 오늘 `checkin-YYYYMMDD.json` 의 `done` 항목마다 증거 후보를 모은다.
 - `git log --since=<오늘 0시> --stat`
-- `npm run verify` 또는 `npm test` 결과
+- `pnpm verify` 또는 `pnpm test` 결과
 - `.fde/trace.json` 의 `run`(있으면)
 - 바뀐 파일
 - 화면 라우트
