@@ -10,6 +10,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadDecisions } from './decisions.mjs';
 import { esc, inline } from './render.mjs';
 import { traceSummary } from './trace.mjs';
 
@@ -264,9 +265,10 @@ function loadCtx(dir, date) {
     const p = path.join(dir, rel);
     return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
   };
+  const brief = r('.fde/brief.json');
   return {
-    brief: r('.fde/brief.json'),
-    decisions: r('.fde/decisions.json'),
+    brief,
+    decisions: loadDecisions(dir, brief),
     trace: r('.fde/trace.json'),
     checkout: r(`.fde/checkout-${date.replaceAll('-', '')}.json`),
   };

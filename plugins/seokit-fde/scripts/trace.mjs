@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { loadDecisions } from './decisions.mjs';
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -161,8 +162,7 @@ export function loadTraceCtx(dir) {
     return fs.existsSync(p) && fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8') : null;
   };
   const brief = readJson(path.join(dir, '.fde', 'brief.json'));
-  const dp = path.join(dir, '.fde', 'decisions.json');
-  const decisions = fs.existsSync(dp) ? readJson(dp) : null;
+  const decisions = loadDecisions(dir, brief);
   return { brief, decisions, read };
 }
 

@@ -63,6 +63,18 @@ export function validateDecisions(doc, brief) {
   return e;
 }
 
+// decide 는 선택 단계라 decisions.json 이 없거나 쓰다 만 상태일 수 있다.
+// 이후 단계는 빈칸 없이 완성된 결정만 쓴다. 완성된 임시 결정은 빠지지 않는다.
+export function usableDecisions(doc, brief) {
+  const decisions = (doc?.decisions ?? []).filter((d) => !validateDecisions({ schema: 'fde-decisions/1', decisions: [d] }, brief).length);
+  return { ...doc, schema: 'fde-decisions/1', decisions };
+}
+
+export function loadDecisions(dir, brief) {
+  const p = `${dir}/.fde/decisions.json`;
+  return usableDecisions(fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null, brief);
+}
+
 export function decisionsStatus(doc) {
   return (doc.decisions ?? []).some((d) => d.status === 'provisional') ? 'provisional' : 'done';
 }

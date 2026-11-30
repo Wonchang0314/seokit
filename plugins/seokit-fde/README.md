@@ -15,7 +15,7 @@ FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마�
 
 ```
 아침   /fde-brief ──▶ /fde-checkin
-낮     /fde-decide ══(하드 게이트)══▶ /fde-scaffold ──▶ tdd · review-loop ──▶ /fde-trace
+낮     (선택: /fde-decide) ──▶ /fde-scaffold ──▶ tdd · review-loop ──▶ /fde-trace
 저녁   /fde-checkout ──▶ /fde-defend        (18:00 피드백 전)
 제출일 /fde-pitch
 언제든 /fde   (장부를 읽고 현재 위치·다음 단계 안내)
@@ -25,7 +25,7 @@ FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마�
 |---|---|---|---|
 | fde-brief | ✅ | Claude (서브에이전트) | `.fde/brief.html` |
 | fde-checkin | ✅ | 학습자 메모 → Claude 가 빈칸만 질문 | `.fde/checkin-YYYYMMDD.html` |
-| fde-decide | ✅ | Claude 가 모듈을 쉽게 설명(규칙은 빼고) → 학습자가 자기 말로 이해·결정 → Claude 가 선임 FDE 로 반박, 통과 전 다음 단계 차단 | `.fde/decisions.md` |
+| fde-decide | ✅ | Claude 가 모듈을 쉽게 설명(규칙은 빼고) → 학습자가 자기 말로 이해·결정 → Claude 가 선임 FDE 로 반박. 선택 단계, 직접 부를 때만 (defend 만 이것이 필요) | `.fde/decisions.md` |
 | fde-scaffold | ✅ | Claude 뼈대 / 경계값 기대값은 학습자 확인 | `app/` `seed/` `tests/` `verify.mjs` (React SPA + Base UI, pnpm + Vite+, 브라우저 저장, Workers 정적 배포, RED 목록) |
 | fde-trace | ✅ | Claude (테스트는 실제 실행) | `analysis.md` (요구→모듈→코드→테스트→화면) |
 | fde-checkout | ✅ | Claude 증거 수집 / 판정·수용·재합의·학습은 학습자 | `.fde/checkout-YYYYMMDD.html` |

@@ -26,14 +26,14 @@
 |---|---|---|
 | brief | | — |
 | checkin | ✓ | brief = done |
-| decide | | 오늘 checkin = done |
-| scaffold | | decide = done \| provisional |
+| decide (선택) | | 오늘 checkin = done. 학습자가 직접 부를 때만 |
+| scaffold | | brief = done |
 | trace | | scaffold = done |
-| checkout | ✓ | 오늘 checkin = done, decide = done \| provisional |
+| checkout | ✓ | 오늘 checkin = done |
 | defend | ✓ | decide = done \| provisional |
-| pitch | | decide, trace, 오늘 checkout |
+| pitch | | trace, 오늘 checkout |
 
-상태: `pending` → `draft`(작성 중) → `done`. `provisional` 은 decide 전용 "임시 결정" — 게이트는 통과하지만 이후 checkout·pitch 에 반드시 "임시 결정" 으로 노출한다.
+상태: `pending` → `draft`(작성 중) → `done`. `provisional` 은 decide 전용 "임시 결정" — defend 게이트를 통과하지만 이후 checkout·pitch 에 반드시 "임시 결정" 으로 노출한다.
 
 ## 기록 전 재검사 (모든 단계)
 
@@ -52,7 +52,7 @@
 
 `provisional` 은 decide 에서만 쓸 수 있다.
 
-게이트 규칙의 단일 출처는 `scripts/fde-ledger.mjs` 의 `GATES` 다. 이 표와 다르면 스크립트가 옳다.
+게이트 규칙의 단일 출처는 `scripts/fde-ledger.mjs` 의 `GATES`·`OPTIONAL` 이다. decide 를 하지 않았으면 이후 단계는 결정 없이 진행하고, 쓰다 만 결정은 쓰지 않는다(`usableDecisions`). 이 표와 다르면 스크립트가 옳다.
 
 ## 명령
 

@@ -31,6 +31,6 @@ argument-hint: (선택) projectDir
    - 임시 결정이 있으면 결정 ID 와 확정 조건(`.fde/decisions.json` 의 `provisional.unblockBy`)
    - 시간 힌트(로컬 시각 기준, 일정: 12–13 점심, 15–18 자율, 18–19 전원 피드백)
      - 17:00 이후인데 오늘 checkout 이 없으면: "18:00 피드백 전에 `/fde-checkout`"
-     - 날짜가 바뀌었는데 오늘 checkin 이 없으면: "새 날 — `/fde-checkin` 부터"(decide·checkout 은 오늘 체크인이 있어야 열린다)
+     - 날짜가 바뀌었는데 오늘 checkin 이 없으면: "새 날 — `/fde-checkin` 부터"(checkout 은 오늘 체크인이 있어야 열린다. decide 는 선택이라 권하지 않는다)
 
 4. 사용자가 "그거 해줘"라고 하면 해당 스킬을 실행한다. 스스로 다음 단계를 시작하지는 않는다.

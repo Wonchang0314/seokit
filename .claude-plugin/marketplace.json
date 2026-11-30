@@ -20,7 +20,7 @@
     },
     {
       "name": "seokit-fde",
-      "description": "FDE practice workflow — beginner brief from a bare assignment, short daily check-in, gated design decisions, and evidence-backed checkout/PT.",
+      "description": "FDE practice workflow — beginner brief from a bare assignment, short daily check-in, optional design decisions, and evidence-backed checkout/PT.",
       "author": {
         "name": "Wonchang Seok",
         "email": "developerseok@gmail.com"

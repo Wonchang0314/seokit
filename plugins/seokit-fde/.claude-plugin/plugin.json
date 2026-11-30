@@ -1,6 +1,6 @@
 {
   "name": "seokit-fde",
-  "description": "Wonchang's FDE practice workflow — turns a bare course assignment into a beginner brief, a short daily check-in, gated design decisions, and evidence-backed checkout/PT so every prototype comes with a defensible 'why'.",
+  "description": "Wonchang's FDE practice workflow — turns a bare course assignment into a beginner brief, a short daily check-in, optional design decisions, and evidence-backed checkout/PT so every prototype comes with a defensible 'why'.",
   "author": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"

@@ -24,20 +24,18 @@ export const STATUSES = ['pending', 'draft', 'provisional', 'done'];
 export const DAILY = new Set(['checkin', 'checkout', 'defend']);
 
 // 각 단계를 시작하기 전에 충족해야 할 선행 조건.
-// provisional(임시 결정)은 decide 게이트만 통과시키되, 이후 산출물에 반드시 노출된다.
+// decide 는 선택 단계다. 학습자가 직접 부를 때만 하고, 다음 단계를 막지 않는다(defend 만 공격할 결정이 있어야 열린다).
+// 임시 결정(provisional)이 기록돼 있으면 이후 산출물에 반드시 노출된다.
+export const OPTIONAL = new Set(['decide']);
 export const GATES = {
   brief: [],
   checkin: [{ stage: 'brief', ok: ['done'] }],
   decide: [{ stage: 'checkin', ok: ['done'], today: true }],
-  scaffold: [{ stage: 'decide', ok: ['done', 'provisional'] }],
+  scaffold: [{ stage: 'brief', ok: ['done'] }],
   trace: [{ stage: 'scaffold', ok: ['done'] }],
-  checkout: [
-    { stage: 'checkin', ok: ['done'], today: true },
-    { stage: 'decide', ok: ['done', 'provisional'] },
-  ],
+  checkout: [{ stage: 'checkin', ok: ['done'], today: true }],
   defend: [{ stage: 'decide', ok: ['done', 'provisional'] }],
   pitch: [
-    { stage: 'decide', ok: ['done', 'provisional'] },
     { stage: 'trace', ok: ['done'] },
     { stage: 'checkout', ok: ['done'], today: true },
   ],
@@ -133,7 +131,7 @@ const passed = (stage, rec) => (stage === 'decide' ? ['done', 'provisional'] : [
 const HINT = {
   brief: '실습 문서를 요약하고 장부를 연다',
   checkin: '오늘의 약속(받을 사람·완료 조건·기한·보류)을 쓴다',
-  decide: '설계 갈림길마다 선택·근거·버린 안·반증 조건을 먼저 쓰고 반박을 견딘다',
+  decide: '(선택) 설계 갈림길마다 선택·근거·버린 안·반증 조건을 먼저 쓰고 반박을 견딘다',
   scaffold: 'React 뼈대·경계값 fixture·faker 시드·RED 테스트를 만든다',
   trace: '요구→모듈→코드→테스트→화면을 잇고 테스트를 실제로 돌린다',
   checkout: '아침 약속과 실제 결과를 대조하고 재합의·학습을 남긴다',
@@ -146,7 +144,9 @@ export function nextStep(ledger, date) {
   const open = [];
   for (const s of STAGES) {
     const rec = stageRecord(ledger, s, date);
-    if (passed(s, rec)) continue;
+    if (passed(s, rec) || OPTIONAL.has(s)) continue;
+    // 하지 않은 선택 단계에 기대는 단계(defend)는 권하지 않는다.
+    if (GATES[s].some((g) => OPTIONAL.has(g.stage) && !g.ok.includes(stageRecord(ledger, g.stage, date).status))) continue;
     const blocked = checkGate(ledger, s, date);
     if (!blocked.length) return { stage: s, hint: HINT[s], status: rec.status };
     open.push({ stage: s, blocked });
@@ -277,7 +277,7 @@ function main() {
     console.log(`과제 ${ledger.practiceId ?? '?'} · ${ledger.title ?? ''}`);
     for (const s of STAGES) {
       const rec = stageRecord(ledger, s, date);
-      const blocked = checkGate(ledger, s, date).length ? ' (선행 미충족)' : '';
+      const blocked = checkGate(ledger, s, date).length ? ' (선행 미충족)' : OPTIONAL.has(s) ? ' (선택)' : '';
       console.log(`  ${s.padEnd(9)} ${rec.status.padEnd(11)}${DAILY.has(s) ? ` [${date}]` : ''}${blocked}`);
     }
     return;

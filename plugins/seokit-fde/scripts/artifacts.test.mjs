@@ -7,6 +7,7 @@ import { validateTrace, parseTap, rowStatus } from './trace.mjs';
 import { validateDefend } from './defend.mjs';
 import { validatePitch } from './pitch.mjs';
 import { nextStep } from './fde-ledger.mjs';
+import { usableDecisions } from './decisions.mjs';
 
 const D = '2026-11-29';
 const checkin = { date: D, promise: '18시까지 판정표 전달', done: ['경계값 6건 판정 통과', '요약 테스트 통과'] };
@@ -192,7 +193,19 @@ test('next: 하루 흐름 순서대로 열린 첫 단계를 안내', () => {
   const l = { stages: { brief: { status: 'done' }, decide: { status: 'pending' }, scaffold: { status: 'pending' }, trace: { status: 'pending' }, pitch: { status: 'pending' } }, days: {} };
   assert.equal(nextStep(l, D).stage, 'checkin');
   l.days[D] = { checkin: { status: 'done' } };
-  assert.equal(nextStep(l, D).stage, 'decide');
-  l.stages.decide = { status: 'provisional' };
   assert.equal(nextStep(l, D).stage, 'scaffold');
+  l.stages.scaffold = l.stages.trace = { status: 'done' };
+  l.days[D].checkout = { status: 'done' };
+  assert.equal(nextStep(l, D).stage, 'pitch', 'decide 를 안 했으면 defend 를 권하지 않는다');
+  l.stages.pitch = { status: 'done' };
+  assert.equal(nextStep(l, D).hint, '모든 단계 완료');
+  l.stages.decide = { status: 'provisional' };
+  assert.equal(nextStep(l, D).stage, 'defend');
+});
+
+test('usableDecisions: 쓰다 만 결정만 빼고 완성된 확정·임시 결정은 남긴다', () => {
+  assert.deepEqual(usableDecisions(null).decisions, []);
+  const prov = { id: 'D8', question: 'q', kind: 'policy', options: [{ label: 'a' }, { label: 'b' }], status: 'provisional', provisional: { reason: 'r', unblockBy: 'u', assumeNow: 'n' } };
+  const half = { ...prov, id: 'D9', status: 'done', choice: 'a' };
+  assert.deepEqual(usableDecisions({ decisions: [prov, half] }).decisions.map((d) => d.id), ['D8']);
 });

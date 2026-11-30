@@ -21,13 +21,16 @@ test('decide 는 "오늘" 체크인이 있어야 열린다 — 어제 체크인�
   assert.deepEqual(checkGate(l, 'decide', D), []);
 });
 
-test('scaffold 는 임시 결정(provisional)으로도 통과하지만 draft 로는 막힌다', () => {
-  assert.equal(checkGate(ledger({ decide: { status: 'draft' } }), 'scaffold', D).length, 1);
-  assert.deepEqual(checkGate(ledger({ decide: { status: 'provisional' } }), 'scaffold', D), []);
+test('decide 는 선택 단계: scaffold·checkout 은 decide 없이 열리고 defend 는 막힌다', () => {
+  const l = ledger({ brief: { status: 'done' } }, { [D]: { checkin: { status: 'done' } } });
+  assert.deepEqual(checkGate(l, 'scaffold', D), []);
+  assert.deepEqual(checkGate(l, 'checkout', D), []);
+  assert.equal(checkGate(l, 'defend', D).length, 1);
+  assert.equal(checkGate(ledger(), 'scaffold', D).length, 1);
 });
 
-test('pitch 는 decide·trace·오늘 checkout 셋 다 필요', () => {
-  assert.equal(checkGate(ledger(), 'pitch', D).length, 3);
+test('pitch 는 trace·오늘 checkout 둘 다 필요', () => {
+  assert.equal(checkGate(ledger(), 'pitch', D).length, 2);
 });
 
 const goodCheckin = {

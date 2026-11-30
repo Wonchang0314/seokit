@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadDecisions } from './decisions.mjs';
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const fnName = (id) => String(id).toLowerCase().replace(/[^a-z0-9_]/g, '_');
@@ -50,7 +51,6 @@ export function checkScaffoldWith(files, decisions, practiceId) {
   for (const f of REQUIRED) if (!files.exists(f)) e.push(`${f} 없음${f === 'app/data/seed.json' ? ' — pnpm seed' : ''}`);
 
   const judg = judgmentDecisions(decisions);
-  const allIds = new Set((decisions?.decisions ?? []).map((d) => d.id));
 
   const fxText = files.read('seed/fixtures.json');
   let fx = null;
@@ -60,7 +60,7 @@ export function checkScaffoldWith(files, decisions, practiceId) {
   if (fx) {
     if (fx.schema !== 'fde-fixtures/1') e.push(`fixtures.schema 는 'fde-fixtures/1'`);
     const rows = fx.rows ?? [];
-    if (!rows.length) e.push('fixtures.rows 가 비어 있음 — 판정이 갈리는 경계·예외 행을 손으로 쓸 것');
+    if (!rows.length && judg.length) e.push('fixtures.rows 가 비어 있음 — 판정이 갈리는 경계·예외 행을 손으로 쓸 것');
     const seen = new Set();
     rows.forEach((r, i) => {
       const at = r?.id ?? `rows[${i}]`;
@@ -71,9 +71,8 @@ export function checkScaffoldWith(files, decisions, practiceId) {
       if (!String(r?.why ?? '').trim()) e.push(`fixture ${at} why 없음 — 이 행이 무엇을 증명하나`);
       if (!r?.row || typeof r.row !== 'object') e.push(`fixture ${at} row 없음`);
       const proves = r?.proves ?? [];
-      if (!proves.length) e.push(`fixture ${at} proves 없음 — 어느 결정을 증명하나`);
+      if (!proves.length) e.push(`fixture ${at} proves 없음 — 어느 결정·규칙을 증명하나`);
       for (const id of proves) {
-        if (!allIds.has(id)) e.push(`fixture ${at} 가 결정 기록에 없는 ${id} 를 증명한다고 함`);
         if (!r?.expect || !(id in r.expect)) e.push(`fixture ${at} expect.${id} 없음 — 기대 판정을 써야 테스트가 된다`);
       }
     });
@@ -115,11 +114,9 @@ export function checkScaffold(dir) {
     exists: (rel) => fs.existsSync(path.join(dir, rel)),
     read: (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null),
   };
-  const dp = path.join(dir, '.fde', 'decisions.json');
   const bp = path.join(dir, '.fde', 'brief.json');
-  if (!fs.existsSync(dp)) return ['.fde/decisions.json 없음 — fde-decide 먼저'];
   const brief = fs.existsSync(bp) ? readJson(bp) : null;
-  return checkScaffoldWith(files, readJson(dp), brief?.meta?.practiceId);
+  return checkScaffoldWith(files, loadDecisions(dir, brief), brief?.meta?.practiceId);
 }
 
 // ---------- templates ----------
@@ -678,7 +675,11 @@ fs.writeFileSync(target, JSON.stringify(out, null, 2) + '\\n');
 console.log('seed ' + SEED + ' · ' + Object.entries(out.meta.counts).map(([k, v]) => k + ' ' + v).join(' · ') + ' · fixtures ' + fixtures.rows.length);
 `;
 
-T.tests = (decisions) => `// RED 목록 — fde-decide 의 judgment 결정마다 테스트 하나. 기대값은 seed/fixtures.json 의 expect 에 있다.
+T.tests = (decisions) => !judgmentDecisions(decisions).length ? `// 기록된 judgment 결정이 없다. 규칙을 구현하기 전에 설계 기록을 보고 규칙마다 테스트를 쓴다.
+import { test } from 'vite-plus/test';
+
+test.todo('설계 기록의 규칙마다 테스트 추가');
+` : `// RED 목록 — fde-decide 의 judgment 결정마다 테스트 하나. 기대값은 seed/fixtures.json 의 expect 에 있다.
 // 테스트 이름은 결정 ID 로 시작한다: fde-trace 가 이 이름으로 요구 → 코드 → 테스트를 잇는다.
 import fs from 'node:fs';
 import { expect, test } from 'vite-plus/test';
@@ -806,13 +807,12 @@ export function planFiles(brief, decisions, slug) {
 
 function gen(dir) {
   const bp = path.join(dir, '.fde', 'brief.json');
-  const dp = path.join(dir, '.fde', 'decisions.json');
-  if (!fs.existsSync(bp) || !fs.existsSync(dp)) {
-    console.error('.fde/brief.json 과 .fde/decisions.json 이 필요 — fde-brief, fde-decide 먼저');
+  if (!fs.existsSync(bp)) {
+    console.error('.fde/brief.json 이 필요 — fde-brief 먼저');
     process.exit(2);
   }
   const brief = readJson(bp);
-  const decisions = readJson(dp);
+  const decisions = loadDecisions(dir, brief);
   const slug = path.basename(path.resolve(dir)).replace(/^\d{5}-?/, '') || 'app';
   const written = [];
   const kept = [];

@@ -1,6 +1,6 @@
 ---
 name: fde-pitch
-description: FDE 실습 제출용 PT. 고정 순서(문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청)의 HTML 슬라이드(pitch/index.html)와 1쪽 품의서(pitch/memo.html)를 만든다. 요점마다 출처(자료번호·결정·추적 행·DoD·추정)를 달고, 결정 슬라이드는 decisions.json 의 학습자 문장을 한 글자도 바꾸지 않고 인용한다. 검증 통계·임시 결정·실패 테스트·수용 상태는 렌더러가 직접 넣어 발표자가 뺄 수 없다. 트리거 — "/fde-pitch", "PT 만들어줘", "품의서", "발표 자료". decide·trace·오늘 checkout 이 있어야 실행된다.
+description: FDE 실습 제출용 PT. 고정 순서(문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청)의 HTML 슬라이드(pitch/index.html)와 1쪽 품의서(pitch/memo.html)를 만든다. 요점마다 출처(자료번호·결정·추적 행·DoD·추정)를 달고, 결정 슬라이드는 decisions.json 의 학습자 문장을 한 글자도 바꾸지 않고 인용한다. 검증 통계·임시 결정·실패 테스트·수용 상태는 렌더러가 직접 넣어 발표자가 뺄 수 없다. 트리거 — "/fde-pitch", "PT 만들어줘", "품의서", "발표 자료". trace·오늘 checkout 이 있어야 실행된다.
 argument-hint: (선택) 청중 예: 재경팀장
 ---
 
@@ -17,7 +17,7 @@ PT 의 목적은 **고객이 무엇을 결정할지**를 끌어내는 것이다.
 ```bash
 node "$S/fde-ledger.mjs" require <dir> pitch
 ```
-decide, trace, **오늘** checkout 이 모두 있어야 한다. 막히면 빠진 단계를 안내하고 멈춘다.
+trace 와 **오늘** checkout 이 있어야 한다. 막히면 빠진 단계를 안내하고 멈춘다. decide 는 선택이다. 결정 기록이 없으면 decision 슬라이드는 `quotes` 없이 요점과 `source` 로만 쓰고, 학습자 문장을 인용한 것처럼 꾸미지 않는다.
 
 ### 2. 초안 (Claude)
 

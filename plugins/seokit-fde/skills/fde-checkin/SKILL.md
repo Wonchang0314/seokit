@@ -61,4 +61,4 @@ exit 2 면 이유를 그대로 보여 주고 "`/fde-brief` 먼저" 라고 안내
 ```bash
 node "$S/fde-ledger.mjs" set <dir> checkin done --file .fde/checkin-YYYYMMDD.html
 ```
-HTML 을 내장 브라우저에서 띄우고, 사용자에게는 약속 한 문장, `미정`·`미확인` 개수, 다음 단계("`/fde-decide` — 설계 갈림길마다 선택과 근거를 먼저 써 주세요")만 알린다.
+HTML 을 내장 브라우저에서 띄우고, 사용자에게는 약속 한 문장, `미정`·`미확인` 개수, 다음 단계(`/fde-scaffold`)만 알린다.

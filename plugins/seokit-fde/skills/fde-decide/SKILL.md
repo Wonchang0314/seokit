@@ -1,10 +1,13 @@
 ---
 name: fde-decide
-description: FDE 실습에서 구현 전에 지금 만들 모듈을 쉽게 설명해 학습자가 자기 말로 이해를 맞춘 뒤, 설계 갈림길마다 학습자가 직접 선택·이유·근거 자료번호·버린 안의 이유·반증 조건을 쓰게 하고, Claude 가 선임 FDE 리뷰어로 반박해 통과한 결정만 기록한다. 기록이 구조 검사를 통과해야 장부가 decide 를 done/provisional 로 받아 주며, 그 전에는 scaffold·checkout·pitch 가 막힌다(하드 게이트). 트리거 — "/fde-decide", "설계 결정 하자", "왜 이렇게 만들지 정리". 오늘 fde-checkin 이 끝나야 실행된다.
+description: FDE 실습에서 구현 전에 지금 만들 모듈을 쉽게 설명해 학습자가 자기 말로 이해를 맞춘 뒤, 설계 갈림길마다 학습자가 직접 선택·이유·근거 자료번호·버린 안의 이유·반증 조건을 쓰게 하고, Claude 가 선임 FDE 리뷰어로 반박해 통과한 결정만 기록한다. 기록이 구조 검사를 통과해야 장부가 decide 를 done/provisional 로 받아 준다. 선택 단계라 학습자가 직접 부를 때만 실행한다. 트리거 — "/seokit-fde:fde-decide". 오늘 fde-checkin 이 끝나야 실행된다.
+disable-model-invocation: true
 argument-hint: (선택) 시작할 모듈 번호 예: M3 / 다시 열 결정 ID 예: D2
 ---
 
 # fde-decide — 내가 고르고, 반박을 견딘 결정만 남긴다
+
+**선택 단계다.** 학습자가 `/seokit-fde:fde-decide` 를 직접 부를 때만 시작한다. 하지 않아도 scaffold·checkout·pitch 는 열리고, defend 만 막힌다.
 
 이 단계의 산출물은 **학습자의 판단**이다. Claude 는 갈림길을 짚고 반박하는 리뷰어일 뿐이다.
 
