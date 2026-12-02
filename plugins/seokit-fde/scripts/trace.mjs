@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadDecisions } from './decisions.mjs';
+import { specRuleIds } from './spec.mjs';
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -34,7 +35,7 @@ const splitTest = (t) => {
   return i < 0 ? [null, t] : [t.slice(0, i), t.slice(i + 2)];
 };
 
-// ctx: { brief, decisions, read(rel) → string|null }
+// ctx: { brief, decisions, rules: Map<규칙ID, spec 파일>, read(rel) → string|null }
 export function validateTrace(doc, ctx) {
   const e = [];
   const { brief, decisions, read } = ctx;
@@ -53,11 +54,12 @@ export function validateTrace(doc, ctx) {
     else if (seen.has(r.id)) e.push(`${at} id 중복`);
     seen.add(r?.id);
     const req = r?.req ?? {};
-    const reqKeys = ['dod', 'evidence', 'decision'].filter((k) => req[k] != null);
-    if (!reqKeys.length) e.push(`${at} req 없음 — dod·evidence·decision 중 무엇을 만족시키나`);
+    const reqKeys = ['dod', 'evidence', 'decision', 'rule'].filter((k) => req[k] != null);
+    if (!reqKeys.length) e.push(`${at} req 없음 — dod·evidence·decision·rule 중 무엇을 만족시키나`);
     if (req.dod != null && !dodNos.has(req.dod)) e.push(`${at} 요약에 없는 DoD ${req.dod}`);
     if (req.evidence != null && !evIds.has(req.evidence)) e.push(`${at} 요약에 없는 자료번호 ${req.evidence}`);
     if (req.decision != null && !dIds.has(req.decision)) e.push(`${at} 결정 기록에 없는 ${req.decision}`);
+    if (req.rule != null && !(ctx.rules ?? new Map()).has(req.rule)) e.push(`${at} 스펙 규칙 표에 없는 ${req.rule} — spec/module-N-*.md 의 규칙 표 첫 칸`);
     if (r?.module != null && !modNos.has(r.module)) e.push(`${at} 요약에 없는 모듈 ${r.module}`);
 
     const code = r?.code ?? [];
@@ -112,6 +114,7 @@ export function renderTraceMd(doc, ctx) {
   const reqLabel = (q) => [
     q.dod != null ? `DoD ${q.dod}` : null,
     q.evidence ? `자료 ${q.evidence}` : null,
+    q.rule ? `규칙 ${q.rule}` : null,
     q.decision ? `${q.decision}${dById.get(q.decision)?.status === 'provisional' ? ' ⚠임시' : ''}` : null,
   ].filter(Boolean).join(' · ');
   const out = [];
@@ -163,7 +166,7 @@ export function loadTraceCtx(dir) {
   };
   const brief = readJson(path.join(dir, '.fde', 'brief.json'));
   const decisions = loadDecisions(dir, brief);
-  return { brief, decisions, read };
+  return { brief, decisions, rules: specRuleIds(dir), read };
 }
 
 const readText = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');

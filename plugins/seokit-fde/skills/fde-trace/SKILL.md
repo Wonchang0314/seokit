@@ -1,6 +1,6 @@
 ---
 name: fde-trace
-description: FDE 실습 구현 뒤 요구(DoD·근거 자료·설계 결정) → 모듈 → 코드(파일#심볼) → 테스트 → 화면(라우트)을 한 표로 잇고, 테스트를 실제로 실행해 행마다 통과·실패·테스트 없음을 붙인 analysis.md 를 만든다. 경로·심볼·테스트 이름은 디스크에서 검사하고, 실패는 숨기지 않는다. 트리거 — "/fde-trace", "추적표 만들어줘", "요구사항 다 구현됐는지 확인". fde-scaffold 가 done 이어야 실행된다.
+description: FDE 실습 구현 뒤 요구(DoD·근거 자료·설계 결정) → 모듈 → 코드(파일#심볼) → 테스트 → 화면(라우트)을 한 표로 잇고, 테스트를 실제로 실행해 행마다 통과·실패·테스트 없음을 붙인 analysis.md 를 만든다. 경로·심볼·테스트 이름은 디스크에서 검사하고, 실패는 숨기지 않는다. 트리거 — "/fde-trace", "추적표 만들어줘", "요구사항 다 구현됐는지 확인". fde-scaffold 뒤에 쓴다.
 argument-hint: (선택) projectDir
 ---
 
@@ -12,11 +12,14 @@ argument-hint: (선택) projectDir
 
 ## 절차
 
-### 1. 게이트
+### 1. 준비
 
+`app/` 이 없으면 "`/fde-scaffold` 먼저" 라고 안내하고 멈춘다. 결정 기록과 스펙을 먼저 검사한다 — 낡은 규칙 ID 나 대체된 결정으로 행을 잇지 않기 위해서다.
 ```bash
-node "$S/fde-ledger.mjs" require <dir> trace
+node "$S/decisions.mjs" build <dir>
+node "$S/spec.mjs" check <dir>
 ```
+스펙의 규칙 ID(M1-2)가 테스트 이름에 있으면 그 규칙을 요구로 삼아 행을 만들 수 있다: `"req": { "rule": "M1-2" }`. 스크립트가 `spec/*.md` 규칙 표 첫 칸에 그 ID 가 있는지 검사한다. `req.evidence` 는 요약의 자료번호 전용이다.
 
 ### 2. 초안 (Claude)
 
@@ -61,4 +64,4 @@ node "$S/fde-ledger.mjs" set <dir> trace done --file analysis.md
 - 테스트 없이 남은 DoD
 - 임시 결정 위에 선 행
 
-다음 단계는 저녁의 `/fde-checkout` 이다.
+`/fde-handoff` 로 게시판의 진행 중 줄을 갱신한다. 실패 행이 있으면 다음 한 걸음에 적는다.

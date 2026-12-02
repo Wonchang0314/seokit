@@ -1,130 +1,170 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkGate } from './fde-ledger.mjs';
-import { validateBrief, validateCheckin, CHECKIN_MAX } from './render.mjs';
-
-const D = '2026-11-25';
-const ledger = (stages = {}, days = {}) => ({
-  stages: { brief: { status: 'pending' }, decide: { status: 'pending' }, scaffold: { status: 'pending' }, trace: { status: 'pending' }, pitch: { status: 'pending' }, ...stages },
-  days,
-});
-
-test('checkin 은 brief done 전까지 막힌다', () => {
-  assert.equal(checkGate(ledger(), 'checkin', D).length, 1);
-  assert.deepEqual(checkGate(ledger({ brief: { status: 'done' } }), 'checkin', D), []);
-});
-
-test('decide 는 "오늘" 체크인이 있어야 열린다 — 어제 체크인은 무효', () => {
-  const l = ledger({ brief: { status: 'done' } }, { '2026-11-24': { checkin: { status: 'done' } } });
-  assert.equal(checkGate(l, 'decide', D).length, 1);
-  l.days[D] = { checkin: { status: 'done' } };
-  assert.deepEqual(checkGate(l, 'decide', D), []);
-});
-
-test('decide 는 선택 단계: scaffold·checkout 은 decide 없이 열리고 defend 는 막힌다', () => {
-  const l = ledger({ brief: { status: 'done' } }, { [D]: { checkin: { status: 'done' } } });
-  assert.deepEqual(checkGate(l, 'scaffold', D), []);
-  assert.deepEqual(checkGate(l, 'checkout', D), []);
-  assert.equal(checkGate(l, 'defend', D).length, 1);
-  assert.equal(checkGate(ledger(), 'scaffold', D).length, 1);
-});
-
-test('pitch 는 trace·오늘 checkout 둘 다 필요', () => {
-  assert.equal(checkGate(ledger(), 'pitch', D).length, 2);
-});
-
-const goodCheckin = {
-  schema: 'fde-checkin/1', practiceId: '00017', date: D, memo: '아무 말이나 길게 써도 되는 원문 메모입니다. '.repeat(5),
-  promise: '18시까지 선수금 경계값 6건 판정표를 선임에게 전달', receiver: '선임 FDE', use: '구버전 오류를 고객에게 설명',
-  deadline: '18:00', done: ['경계값 6건 구·신 판정표 1장'], first: { item: '부호 조건 함수', why: '모든 집계의 기초' },
-  hold: [{ item: '단수차이 계정', reason: '고객 답 없음', until: '재경팀 회신' }], risks: [{ if: '원장 구조 미확인', then: 'md 규격으로 가정 후 표시' }],
-  assumptions: [{ text: '최종합계=수금-출고', status: '미확인' }],
-};
-
-test('정상 체크인은 통과', () => assert.deepEqual(validateCheckin(goodCheckin), []));
-
-test(`체크인 한 칸이 ${CHECKIN_MAX}자를 넘으면 실패 (memo 는 예외)`, () => {
-  const e = validateCheckin({ ...goodCheckin, promise: '가'.repeat(CHECKIN_MAX + 1) });
-  assert.equal(e.length, 1);
-  assert.match(e[0], /^promise /);
-});
-
-test('완료 조건이 활동형("~분석")이면 실패', () => {
-  const e = validateCheckin({ ...goodCheckin, done: ['원장 구조 분석'] });
-  assert.match(e.join(), /활동이다/);
-});
-
-test('요약에 없는 자료번호를 체크인이 인용하면 실패', () => {
-  const brief = { meta: { practiceId: '00017' }, evidence: [{ id: '00002' }] };
-  const e = validateCheckin({ ...goodCheckin, today: [{ item: 'x', evidenceIds: ['00009'] }] }, brief);
-  assert.match(e.join(), /00009/);
-});
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { validateBrief } from './render.mjs';
+import { parseDecisionMd, validateRecords, toDecisionsJson, loadDecisions, template as decisionTemplate } from './decisions.mjs';
+import { validateSpec, template as specTemplate } from './spec.mjs';
+import { validateHandoff, template as handoffTemplate, MAX_LINES } from './handoff.mjs';
 
 test('brief: 모듈이 없는 근거 번호를 가리키면 실패', () => {
   const e = validateBrief({ schema: 'fde-brief/1', evidence: [{ id: '00001', fact: 'a', source: 'b' }], modules: [{ no: 1, name: 'm', plain: 'p', logic: 'l', evidenceIds: ['00007'] }] });
   assert.match(e.join(), /없는 자료번호 00007/);
 });
 
-// ---------- decisions ----------
-import { validateDecisions, decisionsStatus } from './decisions.mjs';
-import { checkDecideRecord } from './fde-ledger.mjs';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+// ---------- 결정 기록 (decisions/*.md) ----------
+const md = (over = {}) => {
+  const o = { id: 'D0001', status: '확정', kind: 'judgment', evidence: 'oms.md#L12, 00002', supersedes: '', superseded_by: '', ...over };
+  return `---
+id: ${o.id}
+status: ${o.status}            # 확정 | 임시 | 대체됨
+kind: ${o.kind}
+module: M1
+date: 2026-12-02
+evidence: ${o.evidence}
+supersedes: ${o.supersedes}
+superseded_by: ${o.superseded_by}
+---
+# 바꿀 수 없는 행만 보류한다
 
-const brief17 = { meta: { practiceId: '00017' }, evidence: [{ id: '00002' }, { id: '00003' }] };
-const goodDecision = () => ({
-  id: 'D1', kind: 'judgment', question: '선수금 판정 조건', status: 'done',
-  options: [{ label: '|합계| > 101' }, { label: '합계 > 101' }],
-  choice: '합계 > 101', why: '음수는 못 받은 돈이라 부채가 아니다', evidenceIds: ['00002'],
-  rejected: [{ option: '|합계| > 101', why: '-102 가 선수금이 된다' }],
-  falsifier: '최종합계 정의가 출고-수금으로 확인되면 부호를 뒤집는다',
-  invariant: '최종합계 ≤ 101 이면 선수금 0원', verify: '-500000,-102,-101,0,101,102 판정표',
-  challenges: [{ q: '왜 101 초과인가?', answer: '단수차이 기준', verdict: 'pass' }],
-});
-const doc = (...ds) => ({ schema: 'fde-decisions/1', practiceId: '00017', decisions: ds });
+## 맥락
+엑셀에 틀린 행이 섞여 온다.
 
-test('완결된 결정은 통과하고 상태는 done', () => {
-  assert.deepEqual(validateDecisions(doc(goodDecision()), brief17), []);
-  assert.equal(decisionsStatus(doc(goodDecision())), 'done');
-});
+## 결정
+선택: 그 행만 보류
+> "개발 소요보다 이력이 남는게 더 중요해"
 
-test('버린 안의 이유가 빠지면 실패', () => {
-  const e = validateDecisions(doc({ ...goodDecision(), rejected: [] }), brief17);
-  assert.match(e.join(), /버린 안 "\|합계\| > 101"/);
-});
+## 버린 안
+- 파일 전체 보류: 정상 주문까지 멈춘다
 
-test('반증 조건·근거 자료번호가 없으면 실패, 요약에 없는 번호도 실패', () => {
-  const e = validateDecisions(doc({ ...goodDecision(), falsifier: '', evidenceIds: ['00099'] }), brief17);
-  assert.match(e.join(), /반증 조건 없음/);
-  assert.match(e.join(), /요약에 없는 자료번호 00099/);
-});
+## 뒤집는 조건 (선택)
+고객이 파일 단위 승인을 쓴다면
 
-test('judgment 결정은 불변식과 검증 방법이 필수', () => {
-  const e = validateDecisions(doc({ ...goodDecision(), invariant: '', verify: '' }), brief17);
-  assert.equal(e.length, 2);
-});
+## 불변식
+틀린 행이 있어도 정상 행은 등록된다
 
-test('반박 라운드를 안 거쳤거나 마지막 판정이 weak 면 done 불가', () => {
-  assert.match(validateDecisions(doc({ ...goodDecision(), challenges: [] })).join(), /반박 라운드 기록 없음/);
-  const weak = { ...goodDecision(), challenges: [{ q: 'q', answer: 'a', verdict: 'weak' }] };
-  assert.match(validateDecisions(doc(weak)).join(), /weak/);
-});
+## 검증
+정상 2행 + 빈 상품명 1행 → 등록 2, 보류 1
+`;
+};
+const rec = (text, file = 'decisions/0001-a.md') => parseDecisionMd(text, file).rec;
 
-test('임시 결정은 사유·확정 조건·당장의 가정만 있으면 통과, 전체 상태는 provisional', () => {
-  const p = { id: 'D2', kind: 'policy', question: '단수차이 계정', status: 'provisional', options: [{ label: '잡이익' }, { label: '잡손실' }],
-    provisional: { reason: '고객 답 없음', unblockBy: '재경팀 회신', assumeNow: '부호로 나눠 둘 다 표시' } };
-  assert.deepEqual(validateDecisions(doc(goodDecision(), p), brief17), []);
-  assert.equal(decisionsStatus(doc(goodDecision(), p)), 'provisional');
+test('결정 md: 사용자 문장·선택·버린 안·근거를 읽고, # 뒤 주석과 경로의 #L 은 구분한다', () => {
+  const r = rec(md());
+  assert.equal(r.status, 'done');
+  assert.equal(r.choice, '그 행만 보류');
+  assert.equal(r.why, '개발 소요보다 이력이 남는게 더 중요해');
+  assert.deepEqual(r.evidenceIds, ['oms.md#L12', '00002']);
+  assert.deepEqual(r.options.map((o) => o.label), ['그 행만 보류', '파일 전체 보류']);
+  assert.equal(r.falsifier, '고객이 파일 단위 승인을 쓴다면');
+  assert.deepEqual(validateRecords([r]), []);
 });
 
-test('장부 하드 게이트: 임시 결정이 있는데 done 으로 기록하려 하면 거부', () => {
+test('결정 md: 템플릿을 채우지 않으면 통과하지 않는다 (안내 문장은 빈칸으로 본다)', () => {
+  const t = decisionTemplate({ id: 'D0002', title: '빈 결정', kind: 'judgment', date: '2026-12-02' });
+  const e = validateRecords([rec(t, 'decisions/0002-x.md')]).join('\n');
+  for (const re of [/맥락 없음/, /선택: \.\.\./, /사용자 문장/, /버린 안 없음/, /evidence 없음/, /불변식 없음/, /검증 없음/]) assert.match(e, re);
+});
+
+test('결정 md: 임시 결정은 이유·지금 가정·확정 조건이 필요하고, 빈 줄이 다음 줄을 끌어오지 않는다', () => {
+  const t = decisionTemplate({ id: 'D0003', title: '임시', status: '임시', date: '2026-12-02' }).replace('<!-- 1~3문장', '고객 답 대기 <!--');
+  const r = rec(t, 'decisions/0003-x.md');
+  assert.equal(r.status, 'provisional');
+  assert.equal(r.provisional.reason, '');
+  assert.match(validateRecords([r]).join(), /임시인 이유 없음/);
+  const ok = rec(t.replace('- 임시인 이유:', '- 임시인 이유: 고객 답 없음').replace('- 지금 가정:', '- 지금 가정: 입금확인만').replace('- 확정하려면:', '- 확정하려면: CS팀 회신'), 'decisions/0003-x.md');
+  assert.deepEqual(validateRecords([ok]), []);
+  assert.equal(toDecisionsJson([ok]).decisions[0].provisional.assumeNow, '입금확인만');
+});
+
+test('결정 md: 뒤집힌 결정은 지우지 않고 대체됨 — 양쪽이 서로 가리켜야 하고, 생성물에서는 빠진다', () => {
+  const old = rec(md({ status: '확정' }));
+  const neu = rec(md({ id: 'D0002', supersedes: 'D0001' }), 'decisions/0002-b.md');
+  assert.match(validateRecords([old, neu]).join(), /status: 대체됨, superseded_by: D0002/);
+  const old2 = rec(md({ status: '대체됨', superseded_by: 'D0002' }));
+  assert.deepEqual(validateRecords([old2, neu]), []);
+  assert.deepEqual(toDecisionsJson([old2, neu]).decisions.map((d) => d.id), ['D0002']);
+});
+
+test('결정 md: 파일 번호와 id 가 다르거나 id 가 겹치면 실패', () => {
+  const e = validateRecords([rec(md(), 'decisions/0007-a.md'), rec(md(), 'decisions/0001-b.md')]).join('\n');
+  assert.match(e, /파일 번호와 id/);
+  assert.match(e, /중복/);
+});
+
+test('loadDecisions: decisions/ 가 있으면 md 를, 없으면 옛 .fde/decisions.json 을 읽는다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fde-'));
   fs.mkdirSync(path.join(dir, '.fde'));
-  const p = { ...goodDecision(), id: 'D2', status: 'provisional', provisional: { reason: 'r', unblockBy: 'u', assumeNow: 'a' } };
-  fs.writeFileSync(path.join(dir, '.fde', 'decisions.json'), JSON.stringify(doc(goodDecision(), p)));
-  assert.match(checkDecideRecord(dir, 'done').join(), /임시 결정을 숨기지 않는다/);
-  assert.deepEqual(checkDecideRecord(dir, 'provisional'), []);
+  fs.writeFileSync(path.join(dir, '.fde', 'decisions.json'), JSON.stringify({ decisions: [{ id: 'D1', status: 'done', why: 'w' }] }));
+  assert.deepEqual(loadDecisions(dir).decisions.map((d) => d.id), ['D1']);
+  fs.mkdirSync(path.join(dir, 'decisions'));
+  fs.writeFileSync(path.join(dir, 'decisions', '0001-a.md'), md());
+  fs.writeFileSync(path.join(dir, 'decisions', '0002-b.md'), decisionTemplate({ id: 'D0002', title: '쓰다 만', date: '2026-12-02' }));
+  const ds = loadDecisions(dir).decisions;
+  assert.deepEqual(ds.map((d) => d.id), ['D0001'], '쓰다 만 기록은 이후 단계에 넘기지 않는다');
+  assert.equal(ds[0].why, '개발 소요보다 이력이 남는게 더 중요해');
+});
+
+// ---------- 스펙 ----------
+const spec = (flow = 'B{M1-1 바꿀 수 있나?} --> C{M1-2 같은 주문?}') => `# 모듈 1 수집
+
+## 1. 목적 (12/2)
+수집한 주문을 표준 주문으로.
+
+## 규칙
+| ID | 규칙 | 결정 |
+|---|---|---|
+| M1-1 | 바꿀 수 없는 행만 보류 | D0001 |
+| M1-2 | 같은 주문은 건너뜀 | — |
+
+M2-1 은 다른 모듈 규칙이라 정의로 보지 않는다.
+
+## 흐름
+\`\`\`mermaid
+flowchart TD
+  A --> ${flow}
+\`\`\`
+`;
+
+test('스펙: 규칙 표의 ID 가 모두 흐름도에 있으면 통과', () => {
+  assert.deepEqual(validateSpec(spec(), 'spec/m1.md', [rec(md())]), []);
+});
+
+test('스펙: 그림에 없는 규칙, 표에 없는 그림 분기, 그림 없음, 대체된 결정 참조는 실패', () => {
+  const e = validateSpec(spec('B{M1-1 ?} --> C{M1-9 ?}'), 'spec/m1.md', [rec(md({ status: '대체됨', superseded_by: 'D0002' }))]).join('\n');
+  for (const re of [/M1-2 이 흐름도에 없음/, /M1-9 가 규칙 표에 없음/, /대체된 결정 D0001.*D0002/]) assert.match(e, re);
+  assert.match(validateSpec('# x\n## 목적\na\n## 규칙\n| M1-1 | a |\n## 흐름\n그림 없음\n', 'spec/x.md').join(), /mermaid 그림 없음/);
+});
+
+test('스펙: 템플릿은 그대로 검사를 통과하는 모양이다', () => {
+  assert.deepEqual(validateSpec(specTemplate(3, '발주'), 'spec/module-3-발주.md'), []);
+});
+
+// ---------- HANDOFF ----------
+const board = () => handoffTemplate('00023', '2026-12-02 14:30')
+  .replace('<!-- 한 줄에 작업 하나: 무엇 — 계획 파일 — 단계(설계|구현|확인) — 맡은 세션 -->\n-\n', '- 업로드 없애기 — plans/no-upload.md — 구현 — 메인\n')
+  .replace('<!-- 새 세션이 바로 할 일 하나. 질문이면 질문 그대로 -->\n-\n', '- 모듈 5 반품 접수 화면에서 엑셀 칸 지우기\n')
+  .replace('## 최근 결정\n<!-- id 와 제목만. 이유는 결정 기록에 -->\n- 없음', '## 최근 결정\n- D0001 바꿀 수 없는 행만 보류');
+
+test('HANDOFF: 짧은 게시판은 통과', () => {
+  assert.deepEqual(validateHandoff(board(), { exists: () => true, records: [rec(md())] }), []);
+});
+
+test('HANDOFF: 너무 길거나, 사용자 문장 인용, 없는 파일, 대체된 결정, 빠진 절은 실패', () => {
+  const long = board() + '\n> "사용자 문장"\n' + 'x\n'.repeat(MAX_LINES) + '가'.repeat(201) + '\n';
+  const e = validateHandoff(long.replace('## 막힌 것', '## 막힌것'), {
+    exists: (f) => f !== 'plans/no-upload.md', records: [rec(md({ status: '대체됨', superseded_by: 'D0009' }))],
+  }).join('\n');
+  for (const re of [/줄 > 60줄/, /자 > 200자/, /인용\(>\)/, /파일이 없음: plans\/no-upload\.md/, /대체된 결정 D0001/, /"## 막힌 것" 절 없음/]) assert.match(e, re);
+});
+
+test("HANDOFF: '(D0001 대체)' 처럼 대체 관계를 밝히는 언급은 허용", () => {
+  const recs = [rec(md({ status: '대체됨', superseded_by: 'D0002' })), rec(md({ id: 'D0002', supersedes: 'D0001' }), 'decisions/0002-x.md')];
+  const ok = board().replace('- D0001 바꿀 수 없는 행만 보류', '- D0002 새 방식 (D0001 대체)');
+  assert.deepEqual(validateHandoff(ok, { exists: () => true, records: recs }), []);
+  const bare = board().replace('- D0001 바꿀 수 없는 행만 보류', '- D0001 옛 방식');
+  assert.match(validateHandoff(bare, { exists: () => true, records: recs }).join('\n'), /대체된 결정 D0001/);
 });
 
 // ---------- brief 원본 대조 ----------

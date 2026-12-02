@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 제출 PT: .fde/pitch.json → pitch/index.html (HTML 슬라이드) + pitch/memo.html (1쪽 품의서)
 //
-//   node pitch.mjs <projectDir> [--date YYYY-MM-DD]
+//   node pitch.mjs <projectDir>
 //
 // 모델이 쓰는 것: 문장(points·memo)과 출처. 렌더러가 직접 넣는 것(모델이 뺄 수 없음):
 //   - 검증 슬라이드의 추적 통계(analysis 의 통과/실패 수)
-//   - 위험 슬라이드의 임시 결정·실패 테스트·전달 상태(제출/수용/사용)
-// 결정 슬라이드의 인용은 decisions.json 의 학습자 문장(why)과 한 글자도 달라선 안 된다.
+//   - 위험 슬라이드의 임시 결정·실패 테스트
+// 결정 슬라이드의 인용은 결정 기록(decisions/*.md)의 사용자 문장과 한 글자도 달라선 안 된다.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,14 +21,13 @@ export const MEMO_MAX = 140;
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
 const len = (s) => [...String(s ?? '')].length;
 
-// ctx: { brief, decisions, trace, checkout }
+// ctx: { brief, decisions, trace }
 export function validatePitch(p, ctx) {
   const e = [];
-  const { brief, decisions, trace, checkout } = ctx;
+  const { brief, decisions, trace } = ctx;
   if (p?.schema !== 'fde-pitch/1') e.push(`schema 는 'fde-pitch/1'`);
   for (const k of ['title', 'audience']) if (!filled(p?.[k])) e.push(`${k} 없음`);
   if (!trace) e.push('.fde/trace.json 없음 — fde-trace 먼저');
-  if (!checkout) e.push('오늘 체크아웃 JSON 없음 — fde-checkout 먼저');
 
   const evIds = new Set((brief?.evidence ?? []).map((x) => x.id));
   const dMap = new Map((decisions?.decisions ?? []).map((d) => [d.id, d]));
@@ -56,7 +55,7 @@ export function validatePitch(p, ctx) {
       const d = dMap.get(q.decision);
       if (!d) e.push(`${at} 인용한 ${q.decision} 가 결정 기록에 없음`);
       else if (d.status !== 'done') e.push(`${at} ${q.decision} 는 임시 결정 — 인용 대신 위험 슬라이드에 자동 노출된다`);
-      else if (q.text !== d.why) e.push(`${at} ${q.decision} 인용이 학습자 문장(decisions.json 의 why)과 다름 — 고쳐 쓰지 말고 그대로`);
+      else if (q.text !== d.why) e.push(`${at} ${q.decision} 인용이 결정 기록의 사용자 문장(> 인용)과 다름 — 고쳐 쓰지 말고 그대로`);
     }
     if (s?.kind === 'demo') {
       const routes = new Set((trace?.rows ?? []).map((r) => r.screen?.route).filter(Boolean));
@@ -102,7 +101,7 @@ export function validatePitch(p, ctx) {
 
 // 렌더러가 직접 만드는 "숨길 수 없는" 칸
 export function autoFacts(ctx) {
-  const { decisions, trace, checkout } = ctx;
+  const { decisions, trace } = ctx;
   const s = trace ? traceSummary(trace) : null;
   const prov = (decisions?.decisions ?? []).filter((d) => d.status === 'provisional');
   return {
@@ -110,7 +109,6 @@ export function autoFacts(ctx) {
     run: trace?.run ?? null,
     provisional: prov.map((d) => ({ id: d.id, question: d.question, assumeNow: d.provisional.assumeNow, unblockBy: d.provisional.unblockBy })),
     failing: s?.failing ?? [],
-    delivery: checkout?.delivery ?? null,
   };
 }
 
@@ -157,7 +155,7 @@ function renderSlide(s, i, total, ctx, auto) {
   if (s.kind === 'decision') {
     extra = (s.quotes ?? []).map((q) => {
       const d = dMap.get(q.decision);
-      return `<blockquote>${inline(q.text)}<span class="who">${esc(q.decision)} · ${esc(d.question)} → 선택: ${esc(d.choice)} · 근거 ${esc(d.evidenceIds.join(', '))}</span></blockquote>`;
+      return `<blockquote>${inline(q.text)}<span class="who">${esc(q.decision)} · ${esc(d.question)} → 선택: ${esc(d.choice)} · 근거 ${esc((d.evidenceIds ?? []).join(', '))}</span></blockquote>`;
     }).join('');
   }
   if (s.kind === 'demo') {
@@ -175,9 +173,7 @@ function renderSlide(s, i, total, ctx, auto) {
   if (s.kind === 'risk') {
     const prov = auto.provisional.map((d) => `<tr><td><span class="pill warn">임시 ${esc(d.id)}</span></td><td>${esc(d.question)}<br><span style="color:var(--sub)">지금 가정: ${esc(d.assumeNow)} · 확정 조건: ${esc(d.unblockBy)}</span></td></tr>`).join('');
     const fail = auto.failing.map((id) => `<tr><td><span class="pill bad">실패 ${esc(id)}</span></td><td>추적표 ${esc(id)} 의 테스트가 통과하지 않음</td></tr>`).join('');
-    const dl = auto.delivery;
-    const dlRow = dl ? `<tr><td><span class="pill ${dl.acceptance === '수용' ? 'ok' : 'warn'}">${esc(dl.acceptance)}</span></td><td>제출: ${esc(dl.submittedTo)} · 사용: ${esc(dl.used ?? '관찰 전')}</td></tr>` : '';
-    extra = `<table style="margin-top:12px">${prov}${fail}${dlRow}</table><p class="auto">이 표는 렌더러가 결정 기록·추적표·체크아웃에서 직접 넣는다 — 발표자가 뺄 수 없다.</p>`;
+    extra = `<table style="margin-top:12px">${prov}${fail}</table><p class="auto">이 표는 렌더러가 결정 기록·추적표에서 직접 넣는다 — 발표자가 뺄 수 없다.</p>`;
   }
   if (s.kind === 'ask') {
     extra = `<table style="margin-top:12px"><thead><tr><th>받을 결정·자료</th><th>누구</th><th>기한</th></tr></thead><tbody>${s.asks.map((a) => `<tr><td><b>${inline(a.what)}</b></td><td>${esc(a.who)}</td><td>${esc(a.deadline)}</td></tr>`).join('')}</tbody></table>`;
@@ -260,7 +256,7 @@ ${m.costs?.length ? `<tr><th>비용·전제</th><td>${li(m.costs, (x) => `<li>${
 `;
 }
 
-function loadCtx(dir, date) {
+function loadCtx(dir) {
   const r = (rel) => {
     const p = path.join(dir, rel);
     return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
@@ -270,31 +266,28 @@ function loadCtx(dir, date) {
     brief,
     decisions: loadDecisions(dir, brief),
     trace: r('.fde/trace.json'),
-    checkout: r(`.fde/checkout-${date.replaceAll('-', '')}.json`),
   };
 }
 
-export function checkPitch(dir, date) {
+export function checkPitch(dir) {
   const p = path.join(dir, '.fde', 'pitch.json');
   if (!fs.existsSync(p)) return [`${p} 없음`];
-  return validatePitch(JSON.parse(fs.readFileSync(p, 'utf8')), loadCtx(dir, date));
+  return validatePitch(JSON.parse(fs.readFileSync(p, 'utf8')), loadCtx(dir));
 }
 
 function main() {
-  const [dir, ...rest] = process.argv.slice(2);
+  const [dir] = process.argv.slice(2);
   if (!dir) {
-    console.error('usage: pitch.mjs <projectDir> [--date YYYY-MM-DD]');
+    console.error('usage: pitch.mjs <projectDir>');
     process.exit(64);
   }
-  const di = rest.indexOf('--date');
-  const date = di >= 0 ? rest[di + 1] : new Date().toLocaleDateString('sv-SE');
   const pp = path.join(dir, '.fde', 'pitch.json');
   if (!fs.existsSync(pp)) {
     console.error(`${pp} 없음 — fde-pitch 스킬로 먼저 작성`);
     process.exit(1);
   }
   const p = JSON.parse(fs.readFileSync(pp, 'utf8'));
-  const ctx = loadCtx(dir, date);
+  const ctx = loadCtx(dir);
   const errors = validatePitch(p, ctx);
   if (errors.length) {
     console.error(`[PT 검증 실패] ${errors.length}건:`);

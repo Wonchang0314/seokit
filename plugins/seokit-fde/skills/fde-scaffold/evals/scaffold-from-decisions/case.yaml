@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: scaffold-from-decisions
+expected_outcome: |
+  decisions/ 의 judgment 결정 D0001 로 규칙 함수·경계값 fixture 2개 이상·RED 테스트가 생기고 install 은 하지 않는다.
+context:
+  scaffold_script: place-files.sh

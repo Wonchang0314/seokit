@@ -1,6 +1,6 @@
 ---
 name: fde-scaffold
-description: FDE 실습에서 고정 스택(React SPA(Vite+ + Base UI + Tailwind, pnpm) + 브라우저 저장 + Cloudflare Workers 정적 배포) 뼈대를 만든다. 기록된 judgment 결정이 있으면 결정마다 순수 규칙 함수 하나·경계값 fixture 2개 이상·RED 테스트 하나를 잇고, 대량 시드는 @faker-js/faker 를 실습번호로 seed 고정해 만든다. 규칙 구현(GREEN)은 하지 않는다 — tdd 로 넘긴다. 트리거 — "/fde-scaffold", "뼈대 만들어줘", "프로토타입 시작". fde-brief 가 끝나야 실행된다(fde-decide 는 선택).
+description: FDE 실습에서 고정 스택(React SPA(Vite+ + Base UI + Tailwind, pnpm) + 브라우저 저장 + Cloudflare Workers 정적 배포) 뼈대를 만든다. 기록된 judgment 결정이 있으면 결정마다 순수 규칙 함수 하나·경계값 fixture 2개 이상·RED 테스트 하나를 잇고, 대량 시드는 @faker-js/faker 를 실습번호로 seed 고정해 만든다. 규칙 구현(GREEN)은 하지 않는다 — tdd 로 넘긴다. 트리거 — "/fde-scaffold", "뼈대 만들어줘", "프로토타입 시작". 결정 기록(decisions/)이 있으면 그 judgment 결정을 쓰고, 없어도 실행된다.
 argument-hint: (선택) projectDir
 ---
 
@@ -24,12 +24,13 @@ argument-hint: (선택) projectDir
 
 ## 절차
 
-### 1. 게이트
+### 1. 준비
 
+`.fde/brief.json` 이 없으면 "`/fde-brief` 먼저" 라고 안내하고 멈춘다. 결정 기록이 있으면 먼저 검사한다.
 ```bash
-node "$S/fde-ledger.mjs" require <dir> scaffold
+node "$S/decisions.mjs" build <dir>
 ```
-막히면 이유를 보여 주고 "`/fde-brief` 먼저" 라고 안내한 뒤 멈춘다. decide 는 선택이므로 안 했다고 멈추거나 권하지 않는다. 결정 기록이 없으면 RED 목록이 비고 fixture 없이도 이 단계를 마칠 수 있다. 대신 규칙을 구현하기 전에 설계 기록을 근거로 fixture(`proves` 에는 `M1-1` 같은 규칙 이름)와 `tests/` 테스트를 쓰고, 기대값은 똑같이 학습자에게 확인받는다. `verify.mjs` 는 fixture 가 없으면 통과하지 않는다. decide 가 `provisional` 이면 임시 결정 목록을 한 줄씩 보여 준다. 이 결정들은 앱 상단 노란 띠로 계속 노출된다.
+결정 기록이 없으면 RED 목록이 비고 fixture 없이도 이 단계를 마칠 수 있다. 대신 규칙을 구현하기 전에 설계 기록을 근거로 fixture(`proves` 에는 `M1-1` 같은 규칙 이름)와 `tests/` 테스트를 쓰고, 기대값은 똑같이 학습자에게 확인받는다. `verify.mjs` 는 fixture 가 없으면 통과하지 않는다. 임시 결정이 있으면 목록을 한 줄씩 보여 준다. 이 결정들은 앱 상단 노란 띠로 계속 노출된다.
 
 ### 2. 뼈대 생성
 
@@ -38,7 +39,7 @@ node "$S/scaffold.mjs" gen <dir>
 ```
 과제 폴더에 이미 만든 디자인 시스템(예: `design/`)이 있으면 `gen` 전에 그 `ds/` 를 `app/src/ds/` 로 복사한다. 역할 토큰 이름은 같아야 하고 `tokens.css` 와 `ui/button.tsx` 가 있어야 한다. 그 파일들이 쓰는 추가 패키지는 `gen` 뒤 `pnpm add` 로 넣는다. 없으면 무채색 기본 토큰이 깔린다.
 
-이미 있는 파일은 덮어쓰지 않는다. 단, `app/src/decisions.js` 는 decisions.json 에서 다시 생성된다. 결정을 다시 열어 judgment 결정이 늘었다면 `tests/invariants.test.mjs` 와 `rules/index.js` 에 그 결정의 블록을 같은 모양으로 손으로 추가한다. 결정 없이 만든 뒤 나중에 decide 를 했고 두 파일을 아직 고치지 않았다면, 학습자 확인을 받아 지우고 `gen` 을 다시 돌리면 된다.
+이미 있는 파일은 덮어쓰지 않는다. 단, `app/src/decisions.js` 는 결정 기록(decisions/*.md)에서 다시 생성된다. judgment 결정이 늘었다면 `tests/invariants.test.mjs` 와 `rules/index.js` 에 그 결정의 블록을 같은 모양으로 손으로 추가한다. 결정 없이 만든 뒤 나중에 judgment 결정을 기록했고 두 파일을 아직 고치지 않았다면, 학습자 확인을 받아 지우고 `gen` 을 다시 돌리면 된다.
 
 ### 3. 경계값 fixture 쓰기 (Claude 초안 → 학습자 확인)
 
@@ -52,7 +53,7 @@ node "$S/scaffold.mjs" gen <dir>
 
 - 값의 출처: 결정의 `verify` 문장, brief DoD 의 경계값, brief `conflicts`(원본과 다른 수치)
 - judgment 결정마다 **판정이 갈리는 양쪽**을 최소 2행 넣는다. 예: `101` 은 제외, `102` 는 포함.
-- **기대값은 학습자의 판단이다.** 표(값 · 기대 판정 · why)를 보여 주고 `AskUserQuestion` 한 번으로 "이 기대값이 당신의 결정과 같은가"를 묻는다. 다르면 학습자 답으로 고친다. 결정 자체가 흔들리면 `/fde-decide <ID>` 를 직접 부를지 학습자에게 묻는다.
+- **기대값은 학습자의 판단이다.** 표(값 · 기대 판정 · why)를 보여 주고 `AskUserQuestion` 한 번으로 "이 기대값이 당신의 결정과 같은가"를 묻는다. 다르면 학습자 답으로 고친다. 결정 자체가 흔들리면 `/fde-decision` 으로 새 결정을 기록할지 묻는다.
 - 실제 고객 성명·연락처·주소·계좌·거래 행 원문, 실제 거래처·지점·상호명을 넣지 않는다. 관리번호는 5자리 합성값(예: `90001`)으로 쓴다.
 
 ### 4. 대량 시드 정의

@@ -1,6 +1,6 @@
 # seokit-fde
 
-FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마다 "왜 이렇게 만들었나"를 설명할 수밖에 없게 만드는 플러그인.
+FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그렇게 정했나 · 지금 무엇이 진행 중인가"** 를 각각 한 곳에만 적게 만드는 플러그인.
 
 ## 설치
 
@@ -11,53 +11,72 @@ FDE 실습 과제를 **매일 같은 흐름**으로 진행하고, 산출물마�
 
 스크립트는 Node 18+ 만 쓴다(의존성 없음). `fde-scaffold` 가 만드는 과제 프로젝트는 pnpm 이 필요하고(Node ^22.18 · ^24.11 · 26 이상) `pnpm install` 로 React·Base UI·Vite+·`@faker-js/faker`·`wrangler` 를 받는다.
 
-## 하루 흐름
+## 문서 셋
+
+| 알고 싶은 것 | 정본 | 스킬 |
+|---|---|---|
+| 이 모듈은 **지금** 어떻게 동작하나 | `spec/module-N-<이름>.md` — 목적 · 규칙 표(M1-2) · Mermaid 흐름도 · 화면 · 시험 | `/fde-spec` |
+| **왜** 그렇게 정했나 | `decisions/NNNN-<slug>.md` — ADR 형식, 한 파일에 결정 하나, 사용자 문장 그대로 | `/fde-decision` |
+| **지금** 무엇이 진행 중인가 | `HANDOFF.md` — 60줄 안의 게시판. 진행 중 작업 · 다음 한 걸음 · 막힌 것 | `/fde-handoff` |
+
+같은 사실을 두 곳에 쓰지 않고 경로·id 로 가리킨다. 그래야 한쪽만 고쳐 다른 쪽이 낡는 일이 없다.
+
+## 흐름
 
 ```
-아침   /fde-brief ──▶ /fde-checkin
-낮     (선택: /fde-decide) ──▶ /fde-scaffold ──▶ tdd · review-loop ──▶ /fde-trace
-저녁   /fde-checkout ──▶ /fde-defend        (18:00 피드백 전)
-제출일 /fde-pitch
-언제든 /fde   (장부를 읽고 현재 위치·다음 단계 안내)
+과제 받음   /fde-brief
+모듈마다    /fde-spec ⇄ /fde-decision      (정하면 바로 기록, 기록하면 스펙을 맞춤)
+구현        /fde-scaffold ──▶ tdd · review-loop ──▶ /fde-trace
+수시로      /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
+제출일      /fde-pitch
+언제든      /fde                            (지금 어디, 다음 무엇)
 ```
 
-| 스킬 | 상태 | 먼저 쓰는 쪽 | 산출물 |
-|---|---|---|---|
-| fde-brief | ✅ | Claude (서브에이전트) | `.fde/brief.html` |
-| fde-checkin | ✅ | 학습자 메모 → Claude 가 빈칸만 질문 | `.fde/checkin-YYYYMMDD.html` |
-| fde-decide | ✅ | Claude 가 모듈을 쉽게 설명(규칙은 빼고) → 학습자가 자기 말로 이해·결정 → Claude 가 선임 FDE 로 반박. 선택 단계, 직접 부를 때만 (defend 만 이것이 필요) | `.fde/decisions.md` |
-| fde-scaffold | ✅ | Claude 뼈대 / 경계값 기대값은 학습자 확인 | `app/` `seed/` `tests/` `verify.mjs` (React SPA + Base UI, pnpm + Vite+, 브라우저 저장, Workers 정적 배포, RED 목록) |
-| fde-trace | ✅ | Claude (테스트는 실제 실행) | `analysis.md` (요구→모듈→코드→테스트→화면) |
-| fde-checkout | ✅ | Claude 증거 수집 / 판정·수용·재합의·학습은 학습자 | `.fde/checkout-YYYYMMDD.html` |
-| fde-defend | ✅ | 학습자 답변 / Claude 가 고객 실무 책임자·선임 FDE 역할로 질문·판정 | `.fde/defend-YYYYMMDD.md` |
-| fde-pitch | ✅ | Claude (재료는 decisions 의 학습자 문장, 위험은 렌더러가 자동 노출) | `pitch/index.html` 슬라이드 + `pitch/memo.html` 1쪽 품의서 |
-| fde | ✅ | — (읽기 전용) | 현재 위치·다음 단계 안내 |
+순서는 강제하지 않는다. 각 스킬은 필요한 입력 파일이 없을 때만 멈추고 먼저 할 일을 안내한다.
+
+| 스킬 | 산출물 |
+|---|---|
+| fde-brief | `.fde/brief.html` — 실습 문서를 초보자용 한 장으로, 원천 자료와 대조 |
+| fde-spec | `spec/module-N-<이름>.md` |
+| fde-decision | `decisions/NNNN-<slug>.md` → `.fde/decisions.json`(생성물) |
+| fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
+| fde-scaffold | `app/` `seed/` `tests/` `verify.mjs` (React SPA + Base UI, pnpm + Vite+, 브라우저 저장, Workers 정적 배포, RED 목록) |
+| fde-trace | `analysis.md` (요구 → 모듈 → 코드 → 테스트 → 화면) |
+| fde-pitch | `pitch/index.html` 슬라이드 + `pitch/memo.html` 1쪽 품의서 |
+| fde | 읽기 전용 안내 |
 
 ## 설계 원칙
 
-- **모양은 스크립트, 내용은 모델.** 모델은 JSON 만 쓰고 `scripts/render.mjs` 가 HTML 을 만든다 → 과제가 바뀌어도 산출물 모양이 같다. 필수 칸·자료번호 참조·체크인 50자 제한·활동형 완료 조건 거절은 렌더러가 기계적으로 검사한다.
-- **게이트는 exit code.** 단계 선행 조건은 `scripts/fde-ledger.mjs` 의 `GATES` 가 단일 출처. 스킬은 막히면 우회하지 않고 멈춘다. 그리고 모든 단계는 `done` 기록 전에 장부가 산출물을 직접 재검사(`HARD_CHECKS`)한다 — 빈칸이 있거나, 임시 결정을 `done` 으로 숨기거나, 체크아웃에서 아침 약속을 고치거나 침묵을 수용으로 적거나, PT 에서 학습자 문장을 다듬어 인용하면 기록 자체를 거부한다.
-- **숨길 수 없는 칸은 렌더러가 넣는다.** 임시 결정은 앱 상단 띠·체크아웃·analysis·PT 위험 슬라이드·품의서에 자동으로 실리고, 실패한 테스트와 수용 상태도 PT 에 자동으로 실린다.
-- **원래 약속은 지우지 않는다.** 오늘 체크인은 덮어쓰지 않고, 변경은 체크아웃의 재합의로 남긴다.
-- **시드 = 고정 경계값 + seed 고정 faker.** `fde-scaffold` 의 `seed/` 는 두 층이다. ① 판정이 갈리는 경계·예외 행(예: `-101`·`101`·`102`, 마스터 미연결 영업그룹, 직영점)은 손으로 쓴 fixture. 행마다 어떤 규칙을 증명하는지 주석을 단다. ② 나머지 대량 행(거래처명·지점·날짜·일반 금액)은 `@faker-js/faker` 의 `ko` 로케일로 만들고 `faker.seed(<실습번호>)` 로 고정한다. 랜덤 생성만으로는 경계값이 나온다는 보장이 없고, seed 를 고정하지 않으면 실행할 때마다 숫자가 달라져 v1/v2 비교와 "전일 대비 변동"을 설명할 수 없다.
-- **확인한 것만 확인.** 열어 보지 못한 원천 자료는 `미확인` 으로 표시하고 자료 요청 목록으로 만든다.
+- **사용자의 결정은 사용자의 말로.** 결정 기록의 `>` 인용은 사용자가 한 말 그대로다. Claude 는 맥락을 정리할 수 있지만 이유를 대신 쓰지 않는다. pitch 는 이 문장과 한 글자라도 다른 인용을 거부한다.
+- **기록할 결정만 기록.** 되돌리기 어렵고 · 맥락 없이 보면 이상하고 · 진짜 대안이 있었던 것만. 나머지는 스펙의 규칙 한 줄이다.
+- **결정은 지우지 않고 대체한다.** 과제 폴더는 git 이 아닐 수 있고, 발표에서 "왜 바꿨나"를 설명해야 한다.
+- **그림은 규칙과 함께 낡지 않게.** 스펙의 규칙 ID 는 흐름도 분기 이름과 테스트 이름에 같이 들어간다. `spec.mjs check` 가 규칙 ↔ 그림의 어긋남을, `fde-trace` 가 규칙 ↔ 테스트의 어긋남을 잡는다.
+- **모양은 스크립트, 내용은 모델.** 모델은 md·JSON 을 쓰고 검사·렌더는 스크립트가 한다. 장부는 `done` 기록 전에 산출물을 직접 다시 검사한다(`HARD_CHECKS`).
+- **숨길 수 없는 칸은 렌더러가 넣는다.** 임시 결정과 실패한 테스트는 앱 상단 띠·analysis·PT 위험 슬라이드·품의서에 자동으로 실린다.
+- **시드 = 고정 경계값 + seed 고정 faker.** 판정이 갈리는 경계·예외 행은 손으로 쓴 fixture(행마다 무엇을 증명하는지 주석), 나머지 대량 행은 `@faker-js/faker` 의 `ko` 로케일 + `faker.seed(<실습번호>)`. 랜덤만으로는 경계값이 나온다는 보장이 없고, seed 를 고정하지 않으면 v1/v2 비교를 설명할 수 없다.
+- **확인한 것만 확인.** 열어 보지 못한 원천 자료는 `미확인` 으로 표시한다.
 
 ## 스크립트
 
 | 파일 | 역할 |
 |---|---|
-| `fde-ledger.mjs` | 장부 · 단계 게이트 · 기록 전 재검사 · `next` |
-| `render.mjs` | brief · checkin · checkout 검증 → HTML |
-| `decisions.mjs` | 설계 결정 검증 → `decisions.md` |
+| `fde-ledger.mjs` | 장부 · 기록 전 재검사 · `next` |
+| `decisions.mjs` | 결정 기록 `new` · `check` · `build`(→ `.fde/decisions.json`) · `loadDecisions` |
+| `spec.mjs` | 모듈 스펙 `new` · `check`(규칙 ↔ 흐름도 · 결정 참조) |
+| `handoff.mjs` | 게시판 `init` · `check`(길이 · 인용 · 경로 · 결정 참조) · `session`(일회용 넘김 경로) |
+| `render.mjs` | brief 검증 → HTML |
 | `scaffold.mjs` | `gen` 뼈대 생성(덮어쓰지 않음) · `check` 뼈대 검사 |
 | `trace.mjs` | 추적표 검증 + 테스트 실제 실행(TAP) → `analysis.md` |
-| `defend.mjs` | 방어 연습 기록 검증 → md |
 | `pitch.mjs` | PT 검증 → `pitch/index.html` · `pitch/memo.html` |
 
-규격: `references/ledger.md`, `references/brief-schema.md`, `references/source-notes-schema.md`, `references/schemas.md`.
+규격: `references/ledger.md`(문서 셋·장부), `references/brief-schema.md`, `references/source-notes-schema.md`, `references/schemas.md`.
 
 ## 테스트
 
 ```bash
 node --test 'plugins/seokit-fde/scripts/*.test.mjs'
 ```
+
+## 바뀐 것 (2026-12)
+
+`fde-checkin` · `fde-checkout` · `fde-defend` · `fde-decide` 와 장부의 단계 게이트를 뺐다. 실습 00023 에서 결정이 HANDOFF 한 파일(300KB)에 쌓이고, 단계 게이트가 실제 진행(모듈마다 설계·구현이 겹침)과 어긋났기 때문이다. 결정은 `fde-decision`, 진행 상태는 `fde-handoff`, 모듈 정의는 `fde-spec` 이 맡는다. 옛 과제의 `.fde/decisions.json`·장부는 그대로 읽힌다.

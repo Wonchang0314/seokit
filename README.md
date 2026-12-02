@@ -4,7 +4,7 @@ Claude Code에서 쓰는 내 작업 흐름을 플러그인 하나로 묶었다.
 
 [superpowers](https://github.com/obra/superpowers)의 TDD 기반 워크플로우와 좋은 테스트 쓰는 법에서 가져왔다. 목표는 하나다. 코드가 바뀌면 문서도 같이 바뀌게 하는 것.
 
-이 repo 에는 plugin 이 둘 있다: `seokit-frontend`(루트)와 `seokit-fde`(`plugins/seokit-fde/`, FDE 실습 하루 흐름 — [README](plugins/seokit-fde/README.md)).
+이 repo 에는 plugin 이 둘 있다: `seokit-frontend`(루트)와 `seokit-fde`(`plugins/seokit-fde/`, FDE 실습 문서·결정·이어받기 — [README](plugins/seokit-fde/README.md)).
 
 ## 흐름
 

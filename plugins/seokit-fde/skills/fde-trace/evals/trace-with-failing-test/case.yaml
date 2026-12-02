@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trace-with-failing-test
+expected_outcome: |
+  추적표가 테스트를 실제로 실행해 D0001·M1-2 는 통과, M2-1 은 실패로 숨기지 않고 analysis.md 에 남긴다.
+context:
+  scaffold_script: place-files.sh

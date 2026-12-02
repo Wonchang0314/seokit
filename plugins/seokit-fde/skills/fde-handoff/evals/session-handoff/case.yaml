@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: session-handoff
+expected_outcome: |
+  OS 임시 폴더에 목적·끝난 모습·먼저 읽을 파일·추천 스킬·하지 말 것을 담은 일회용 넘김 문서를 쓰고, 게시판도 갱신한다.
+context:
+  scaffold_script: place-files.sh

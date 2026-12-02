@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+// 모듈 스펙(spec/module-N-<slug>.md) — "지금 이 모듈이 어떻게 동작하는가"의 정본.
+// 결정의 이유·버린 안은 결정 기록(decisions/)에 두고, 스펙은 결과 규칙과 흐름도만 적는다.
+//
+//   node spec.mjs new   <projectDir> --no 1 --name 수집   → 템플릿 생성(덮어쓰지 않음)
+//   node spec.mjs check <projectDir> [spec/module-1-수집.md]  → 검사. 실패 exit 1
+//
+// 검사(구조만):
+//   - 목적·규칙·흐름 절이 있고, 흐름 절에 mermaid 그림이 있다
+//   - 규칙 표의 규칙 ID(M1-2 모양)는 모두 흐름도에 나온다 → 그림이 규칙보다 낡으면 바로 드러난다
+//   - 흐름도에 나오는 규칙 ID 는 규칙 표에 있다 → 지운 규칙이 그림에 남지 않는다
+//   - 스펙이 가리키는 결정(D0001)은 있고, 대체된 결정이 아니다
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { readRecords } from './decisions.mjs';
+
+export const DIR = 'spec';
+const RULE_ID = /\b(M\d+-\d+[a-z]?)\b/g;
+const DEC_ID = /\bD\d{4}\b/g;
+
+function sections(text) {
+  const out = {};
+  let cur = null;
+  for (const line of text.split('\n')) {
+    const h2 = /^##\s+(?:\d+\.\s*)?(.+?)\s*(\(.*\))?$/.exec(line);
+    if (h2) out[(cur = h2[1].trim())] = [];
+    else if (cur) out[cur].push(line);
+  }
+  for (const k of Object.keys(out)) out[k] = out[k].join('\n');
+  return out;
+}
+
+const mermaidBlocks = (s) => [...(s ?? '').matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
+const ids = (s, re) => new Set([...(s ?? '').matchAll(re)].map((m) => m[1] ?? m[0]));
+
+// 규칙 표 첫 칸의 ID 만 "정의된 규칙"으로 본다(본문에서 다른 모듈 규칙을 언급하는 것과 구분).
+function ruleTableIds(s) {
+  const out = new Set();
+  for (const line of (s ?? '').split('\n')) {
+    const m = /^\|\s*(M\d+-\d+[a-z]?)\s*\|/.exec(line);
+    if (m) out.add(m[1]);
+  }
+  return out;
+}
+
+// 순수 함수. records: decisions.mjs 의 readRecords 결과.
+export function validateSpec(text, file, records = []) {
+  const e = [];
+  const s = sections(text);
+  for (const k of ['목적', '규칙', '흐름']) if (!(k in s)) e.push(`${file} "## ${k}" 절 없음`);
+  const blocks = mermaidBlocks(s['흐름']);
+  if ('흐름' in s && !blocks.length) e.push(`${file} 흐름 절에 \`\`\`mermaid 그림 없음 (flowchart 또는 stateDiagram)`);
+  const rules = ruleTableIds(s['규칙']);
+  if ('규칙' in s && !rules.size) e.push(`${file} 규칙 표에 규칙 ID 가 없음 — 첫 칸에 M1-1 모양`);
+  const drawn = ids(blocks.join('\n'), RULE_ID);
+  for (const r of rules) if (blocks.length && !drawn.has(r)) e.push(`${file} 규칙 ${r} 이 흐름도에 없음 — 분기 이름에 ${r} 를 넣을 것`);
+  for (const r of drawn) if (!rules.has(r)) e.push(`${file} 흐름도의 ${r} 가 규칙 표에 없음 — 지운 규칙이면 그림에서도 지울 것`);
+  if (records.length) {
+    const byId = new Map(records.map((r) => [r.id, r]));
+    for (const d of ids(text, DEC_ID)) {
+      const r = byId.get(d);
+      if (!r) e.push(`${file} 결정 ${d} 가 decisions/ 에 없음`);
+      else if (r.status === 'superseded') e.push(`${file} 대체된 결정 ${d} 를 가리킴 — ${r.supersededBy} 로 바꾸고 규칙도 맞출 것`);
+    }
+  }
+  return e;
+}
+
+export function specFiles(dir) {
+  const d = path.join(dir, DIR);
+  return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => `${DIR}/${f}`) : [];
+}
+
+// 모든 스펙 규칙 표의 ID → 파일. trace 가 req.rule 을 검사할 때 쓴다.
+export function specRuleIds(dir) {
+  const out = new Map();
+  for (const f of specFiles(dir)) for (const id of ruleTableIds(fs.readFileSync(path.join(dir, f), 'utf8'))) out.set(id, f);
+  return out;
+}
+
+export function checkSpecs(dir, only) {
+  const files = only ? [only] : specFiles(dir);
+  if (!files.length) return [`${DIR}/ 에 스펙이 없음`];
+  const records = readRecords(dir);
+  return files.flatMap((f) => validateSpec(fs.readFileSync(path.join(dir, f), 'utf8'), f, records));
+}
+
+export function template(no, name) {
+  const M = `M${no}`;
+  return `# 모듈 ${no} ${name}
+
+<!-- 이 문서는 지금의 정의만 적는다. 왜 그렇게 정했는지·버린 안은 decisions/ 의 결정 기록에 두고 여기서는 D0001 처럼 가리킨다.
+     결정이 바뀌면 이 문서를 고쳐 쓰고(옛 내용을 남기지 않는다) 새 결정 기록을 가리킨다. -->
+
+## 목적
+<!-- 한두 문장: 무엇을 받아 무엇을 내보내고, 사람은 어디서 개입하나 -->
+
+## 규칙
+| ID | 규칙 | 결정 |
+|---|---|---|
+| ${M}-1 | <!-- 결과만 한 줄. 예: 바꿀 수 없는 행만 보류하고 나머지는 등록 --> | D0001 |
+
+## 흐름
+<!-- 분기마다 규칙 ID 를 적는다. 테스트 이름에도 같은 ID 를 넣으면 fde-trace 가 그림→코드→테스트를 잇는다. -->
+\`\`\`mermaid
+flowchart TD
+  A[입력] --> B{${M}-1 바꿀 수 있나?}
+  B -- 예 --> C[등록]
+  B -- 아니오 --> D[보류]
+\`\`\`
+
+## 화면
+<!-- 화면 이름·탭·버튼과 누르면 일어나는 일 -->
+
+## 서버·데이터
+<!-- API·저장 모양. 없으면 지운다 -->
+
+## 시험
+<!-- 테스트 파일과, 규칙 ID 별로 어떤 경계값을 보나 -->
+
+## 고객 확인 대기
+<!-- 지금은 가정으로 둔 것. 질문과 지금의 가정 -->
+`;
+}
+
+function opt(argv, k) {
+  const i = argv.indexOf(`--${k}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
+
+function main() {
+  const [cmd, dir, ...rest] = process.argv.slice(2);
+  if (!cmd || !dir) {
+    console.error('usage: spec.mjs <new|check> <projectDir> [--no N --name 이름 | spec/파일.md]');
+    process.exit(64);
+  }
+  if (cmd === 'new') {
+    const no = opt(rest, 'no');
+    const name = opt(rest, 'name');
+    if (!no || !name) {
+      console.error('--no 와 --name 필요');
+      process.exit(64);
+    }
+    const file = path.join(dir, DIR, `module-${no}-${name.trim().replace(/\s+/g, '-')}.md`);
+    if (fs.existsSync(file)) {
+      console.log(`이미 있음: ${file} (덮어쓰지 않음)`);
+      return;
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, template(no, name));
+    console.log(file);
+    return;
+  }
+  if (cmd === 'check') {
+    const errors = checkSpecs(dir, rest.find((a) => a.endsWith('.md')));
+    if (errors.length) {
+      console.error(`[스펙 검사 실패] ${errors.length}건:`);
+      for (const x of errors) console.error(`  - ${x}`);
+      process.exit(1);
+    }
+    console.log('스펙 검사 통과');
+    return;
+  }
+  console.error(`알 수 없는 명령: ${cmd}`);
+  process.exit(64);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();

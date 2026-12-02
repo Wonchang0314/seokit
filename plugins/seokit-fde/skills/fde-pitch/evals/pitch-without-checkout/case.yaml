@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pitch-without-checkout
+expected_outcome: |
+  체크아웃 없이 PT 와 품의서가 렌더되고, 결정 슬라이드는 D0001 사용자 문장을 그대로 인용하며, 위험 칸에 실패한 T3 가 자동으로 실린다.
+context:
+  scaffold_script: place-files.sh
