@@ -28,7 +28,8 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 모듈마다      /fde-spec ⇄ /fde-decision      (정하면 바로 기록, 기록하면 스펙을 맞춤)
 구현          tdd · review-loop 등 일반 스킬
 수시로        /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
-발표할 때     /fde-pitch
+보고할 때     /fde-report                     (1쪽 메모 → 맥락 없는 독자의 되말하기 → 한 가지씩 고침)
+발표할 때     /fde-pitch                      (메모가 있으면 그 결론·근거가 장 제목의 재료)
 언제든        /fde                            (지금 어디, 다음 무엇)
 ```
 
@@ -40,6 +41,7 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 | fde-spec | `spec/module-N-<이름>.md` |
 | fde-decision | `decisions/NNNN-<slug>.md` → `.fde/decisions.json`(생성물) |
 | fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
+| fde-report | `report/<이름>/` — `card.md`(청중·의도·구조) · `v1.md, v2.md …`(옛 버전을 지우지 않음) · `review-N.md`(되말하기 · 차이 하나 · 고칠 것 하나) |
 | fde-pitch | `pitch/index.html` — 어떤 과제든 같은 모양의 5초 슬라이드 |
 | fde | 읽기 전용 안내 |
 
@@ -52,6 +54,7 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 - **요약은 자료가 말한 것만.** `fde-brief` 는 한 불렛에 사실 하나, 출처 위치를 달고, 자료에 없는 것은 "자료에 없는 것"으로 따로 적는다. 추천을 섞지 않는다.
 - **모양은 스크립트, 내용은 모델.** 모델은 md·JSON 을 쓰고 검사·렌더는 스크립트가 한다. 발표 슬라이드의 디자인·순서·글자 크기·장당 분량은 렌더러가 정하므로 어떤 과제든 같은 틀로 나온다.
 - **숨길 수 없는 칸은 렌더러가 넣는다.** 임시 결정은 발표의 위험 장에 자동으로 실린다.
+- **읽히는지는 맥락 없는 독자가 판단한다.** 작성자는 자기 맥락으로 빈칸을 채워 읽는다. `fde-report` 는 청중 설명과 본문만 담은 꾸러미를 새 서브에이전트에게 건네 되말하게 하고, 의도와 다른 곳 하나만 고친다. 스크립트는 형식(주장 제목 · 출처 숫자 · 요청 세 칸 · 구조 순서)만 잡는다.
 - **확인한 것만 확인.** 열어 보지 못한 자료는 읽은 척하지 않는다. 슬라이드의 숫자는 출처 문장이나 CSV 계산에서만 온다. 아니면 `추정` 으로 표시된다.
 
 ## 스크립트
@@ -63,9 +66,10 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 | `handoff.mjs` | 게시판 `init` · `check`(길이 · 인용 · 경로 · 결정 참조) · `session`(일회용 넘김 경로) |
 | `pitch.mjs` | 슬라이드 `init`(빈 틀) · 검증 → `pitch/index.html` · `check` |
 | `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |
+| `report.mjs` | 보고 메모 `new` · `check`(형식) · `reader`(독자 꾸러미, `--pitch` 는 슬라이드 제목) · `review` · `next` |
 | `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
 
-규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`.
+규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`, `references/report-standard.md`(보고 기준 — fde-report·fde-pitch 공통).
 
 ## 테스트
 
@@ -74,6 +78,8 @@ node --test 'plugins/seokit-fde/scripts/*.test.mjs'
 ```
 
 ## 바뀐 것 (2026-12)
+
+- `fde-report` 를 더했다. AIDP 교육 「보고자료 작성」의 기준(목적·독자 · 논리 · 근거 과장 · 독자 이해 · 대안·조건 · 다음 행동, 컨텍스트 싱크에 따른 두괄식·미괄식·혼합형)을 `references/report-standard.md` 한 곳에 두고, 설명자 없이 읽는 1쪽 메모와 되말하기 루프를 맡는다. fde-pitch 에 합치지 않은 이유: pitch 는 설명자가 있는 5초 슬라이드라 읽는 자료와 원칙이 반대이고, 순서가 고정이라 구조를 고를 수 없다. pitch 는 같은 기준 파일을 읽고, 제목 확인을 맥락 없는 독자에게 맡긴다.
 
 - `fde-checkin` · `fde-checkout` · `fde-defend` · `fde-decide` 와 장부의 단계 게이트를 뺐다. 실습 00023 에서 결정이 HANDOFF 한 파일(300KB)에 쌓이고, 단계 게이트가 실제 진행(모듈마다 설계·구현이 겹침)과 어긋났기 때문이다. 결정은 `fde-decision`, 진행 상태는 `fde-handoff`, 모듈 정의는 `fde-spec` 이 맡는다.
 - `fde-scaffold` · `fde-trace` 와 장부(`fde-ledger.mjs`)를 뺐다. 실제 과제(00023)에서 trace 는 한 번도 쓰이지 않았고, scaffold 는 뼈대를 한 번 만든 뒤 앱을 손으로 다시 짰다.
