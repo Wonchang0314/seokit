@@ -72,13 +72,6 @@ export function specFiles(dir) {
   return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => `${DIR}/${f}`) : [];
 }
 
-// 모든 스펙 규칙 표의 ID → 파일. trace 가 req.rule 을 검사할 때 쓴다.
-export function specRuleIds(dir) {
-  const out = new Map();
-  for (const f of specFiles(dir)) for (const id of ruleTableIds(fs.readFileSync(path.join(dir, f), 'utf8'))) out.set(id, f);
-  return out;
-}
-
 export function checkSpecs(dir, only) {
   const files = only ? [only] : specFiles(dir);
   if (!files.length) return [`${DIR}/ 에 스펙이 없음`];
@@ -102,7 +95,7 @@ export function template(no, name) {
 | ${M}-1 | <!-- 결과만 한 줄. 예: 바꿀 수 없는 행만 보류하고 나머지는 등록 --> | D0001 |
 
 ## 흐름
-<!-- 분기마다 규칙 ID 를 적는다. 테스트 이름에도 같은 ID 를 넣으면 fde-trace 가 그림→코드→테스트를 잇는다. -->
+<!-- 분기마다 규칙 ID 를 적는다. 테스트 이름에도 같은 ID 를 넣어 그림→코드→테스트를 같은 번호로 찾는다. -->
 \`\`\`mermaid
 flowchart TD
   A[입력] --> B{${M}-1 바꿀 수 있나?}

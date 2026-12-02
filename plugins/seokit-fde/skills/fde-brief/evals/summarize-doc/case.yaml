@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: summarize-doc
+expected_outcome: |
+  대화에 불렛 요약을 쓰고, 파일·HTML·장부는 만들지 않는다. 불렛마다 출처 위치가 있고 자료에 없는 것은 따로 적는다.
+context:
+  scaffold_script: place-files.sh

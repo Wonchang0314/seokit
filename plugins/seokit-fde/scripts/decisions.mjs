@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 기획 결정 기록 — 정본은 <projectDir>/decisions/NNNN-<slug>.md (ADR 형식, 한 파일에 결정 하나).
-// .fde/decisions.json 은 이 md 에서 만들어지는 생성물이다 (scaffold·trace·pitch 가 읽는 모양).
+// .fde/decisions.json 은 이 md 에서 만들어지는 생성물이다 (pitch 가 읽는 모양).
 //
 //   node decisions.mjs new   <projectDir> --title "..." [--kind judgment|policy|scope] [--module M1] [--status 확정|임시]
 //                                          → 다음 번호로 빈 템플릿 파일을 만들고 경로를 출력
@@ -178,7 +178,7 @@ export function readRecords(dir) {
     .map((f) => parseDecisionMd(fs.readFileSync(path.join(d, f), 'utf8'), `${DIR}/${f}`).rec);
 }
 
-// scaffold·trace·pitch 가 쓰는 입구. 빈칸 있는 기록은 빼고 지금 유효한 결정만 돌려준다.
+// pitch 가 쓰는 입구. 빈칸 있는 기록은 빼고 지금 유효한 결정만 돌려준다.
 // decisions/ 가 없는 옛 과제는 .fde/decisions.json 을 그대로 읽는다(하위 호환).
 export function loadDecisions(dir, brief) {
   const recs = readRecords(dir);

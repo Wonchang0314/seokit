@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: frame-from-decisions
+expected_outcome: |
+  pitch.json 을 채워 pitch/index.html 하나만 렌더하고(품의서 없음), 결정 장은 D0001 사용자 문장을 그대로 인용하며 넘침 검사까지 돌린다.
+context:
+  scaffold_script: place-files.sh

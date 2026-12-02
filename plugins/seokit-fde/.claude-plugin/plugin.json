@@ -1,6 +1,6 @@
 {
   "name": "seokit-fde",
-  "description": "Wonchang's FDE practice workflow — turns a bare course assignment into a beginner brief, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board for parallel sessions, and evidence-backed trace/PT so every prototype comes with a defensible 'why'.",
+  "description": "Wonchang's FDE practice workflow — plain-language bullet summaries of any source, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board for parallel sessions, and one fixed 5-second slide frame for every presentation.",
   "author": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"

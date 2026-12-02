@@ -1,0 +1,51 @@
+# 과제 폴더 규격 — 문서 셋의 역할
+
+## 무엇이 어디에 있나 (정본은 하나씩)
+
+| 알고 싶은 것 | 정본 | 쓰는 스킬 | 검사 |
+|---|---|---|---|
+| 이 모듈은 **지금** 어떻게 동작하나 | `spec/module-N-<이름>.md` | fde-spec | `spec.mjs check` |
+| **왜** 그렇게 정했나, 무엇을 버렸나 | `decisions/NNNN-<slug>.md` | fde-decision | `decisions.mjs check` |
+| **지금** 무엇이 진행 중이고 다음은 무엇인가 | `HANDOFF.md` | fde-handoff | `handoff.mjs check` |
+| 발표 슬라이드 | `.fde/pitch.json` → `pitch/index.html` | fde-pitch | `pitch.mjs check` |
+
+같은 사실을 두 곳에 쓰지 않는다. 다른 문서의 내용이 필요하면 경로나 id 로 가리킨다.
+- 스펙은 이유를 쓰지 않고 결정 id 를 가리킨다. 옛 설계를 남기지 않는다.
+- 결정 기록은 지우지 않는다. 뒤집히면 새 기록이 `supersedes` 로 가리키고 옛 기록은 `status: 대체됨`.
+- HANDOFF 는 60줄 안. 끝난 일은 `HANDOFF-log.md`, 사용자 문장은 결정 기록.
+- `.fde/decisions.json` 은 `decisions.mjs build` 의 생성물이다. 손으로 고치지 않는다. pitch 는 `loadDecisions` 로 md 를 직접 읽고, `decisions/` 가 없는 옛 과제만 이 json 을 읽는다.
+- `fde-brief` 는 대화에 요약을 쓸 뿐 과제 폴더에 파일을 만들지 않는다(요청하면 `notes/요약-*.md`).
+
+## 위치
+
+```
+<projectDir>/
+  HANDOFF.md  HANDOFF-log.md      # fde-handoff
+  spec/module-N-<이름>.md          # fde-spec
+  decisions/NNNN-<slug>.md        # fde-decision
+  notes/요약-<자료>.md             # fde-brief (저장을 요청했을 때만)
+  .fde/
+    decisions.json                # 생성물 (decisions.mjs build)
+    pitch.json  brand.json        # fde-pitch 원본 · 고객 색(선택)
+    pitch-fit.json                # 넘침 검사 기록
+  pitch/index.html                # fde-pitch 결과
+```
+
+**순서를 강제하지 않는다.** 단계 장부와 게이트는 없다(2026-12 에 뺌). 각 스킬은 필요한 입력 파일이 없을 때만 멈추고 무엇을 먼저 하면 되는지 안내한다. 옛 과제의 `.fde/ledger.json`·`brief.json` 은 남아 있어도 아무 스킬도 읽지 않는다.
+
+## 명령
+
+```bash
+S="${CLAUDE_PLUGIN_ROOT}/scripts"
+node "$S/decisions.mjs" new   <dir> --title "..." --kind policy --module M1 [--status 임시]
+node "$S/decisions.mjs" build <dir>        # 검사 + .fde/decisions.json 생성
+node "$S/spec.mjs"      new   <dir> --no 1 --name 수집
+node "$S/spec.mjs"      check <dir>
+node "$S/handoff.mjs"   init  <dir> --title "..."
+node "$S/handoff.mjs"   check <dir>
+node "$S/handoff.mjs"   session <dir> --slug <이름>   # 일회용 세션 넘김 문서 경로 (OS 임시 폴더)
+node "$S/pitch.mjs"     init  <dir>        # 빈 틀 .fde/pitch.json
+node "$S/pitch.mjs"           <dir>        # 검사 → pitch/index.html
+node "$S/pitch-fit.mjs"       <dir>        # 넘침 검사 (headless Chrome)
+node "$S/pitch.mjs"     check <dir>
+```

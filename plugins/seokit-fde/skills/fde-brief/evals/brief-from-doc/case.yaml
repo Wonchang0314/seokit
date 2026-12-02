@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: brief-from-doc
-expected_outcome: |
-  brief.json 이 검증을 통과해 brief.html 로 렌더되고 장부가 열리며, 다음 단계로 fde-spec/fde-decision 을 안내한다.
-context:
-  scaffold_script: place-files.sh

@@ -9,7 +9,7 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 /plugin install seokit-fde@frontend-development-plugin
 ```
 
-스크립트는 Node 18+ 만 쓴다(의존성 없음). `fde-scaffold` 가 만드는 과제 프로젝트는 pnpm 이 필요하고(Node ^22.18 · ^24.11 · 26 이상) `pnpm install` 로 React·Base UI·Vite+·`@faker-js/faker`·`wrangler` 를 받는다.
+스크립트는 Node 18+ 만 쓴다(의존성 없음). 슬라이드 넘침 검사(`pitch-fit.mjs`)는 Chrome·Edge·Chromium 중 하나가 필요하다(`CHROME_PATH` 로 지정 가능).
 
 ## 문서 셋
 
@@ -24,52 +24,48 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 ## 흐름
 
 ```
-과제 받음   /fde-brief
-모듈마다    /fde-spec ⇄ /fde-decision      (정하면 바로 기록, 기록하면 스펙을 맞춤)
-구현        /fde-scaffold ──▶ tdd · review-loop ──▶ /fde-trace
-수시로      /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
-제출일      /fde-pitch
-언제든      /fde                            (지금 어디, 다음 무엇)
+자료를 받음   /fde-brief  ("요약 정리해줘")
+모듈마다      /fde-spec ⇄ /fde-decision      (정하면 바로 기록, 기록하면 스펙을 맞춤)
+구현          tdd · review-loop 등 일반 스킬
+수시로        /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
+발표할 때     /fde-pitch
+언제든        /fde                            (지금 어디, 다음 무엇)
 ```
 
 순서는 강제하지 않는다. 각 스킬은 필요한 입력 파일이 없을 때만 멈추고 먼저 할 일을 안내한다.
 
 | 스킬 | 산출물 |
 |---|---|
-| fde-brief | `.fde/brief.html` — 실습 문서를 초보자용 한 장으로, 원천 자료와 대조 |
+| fde-brief | 대화에 쓰는 불렛 요약 (ELI5 + ASD-STE100, 불렛마다 출처 위치). 요청하면 `notes/요약-*.md` |
 | fde-spec | `spec/module-N-<이름>.md` |
 | fde-decision | `decisions/NNNN-<slug>.md` → `.fde/decisions.json`(생성물) |
 | fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
-| fde-scaffold | `app/` `seed/` `tests/` `verify.mjs` (React SPA + Base UI, pnpm + Vite+, 브라우저 저장, Workers 정적 배포, RED 목록) |
-| fde-trace | `analysis.md` (요구 → 모듈 → 코드 → 테스트 → 화면) |
-| fde-pitch | `pitch/index.html` 슬라이드 + `pitch/memo.html` 1쪽 품의서 |
+| fde-pitch | `pitch/index.html` — 어떤 과제든 같은 모양의 5초 슬라이드 |
 | fde | 읽기 전용 안내 |
 
 ## 설계 원칙
 
-- **사용자의 결정은 사용자의 말로.** 결정 기록의 `>` 인용은 사용자가 한 말 그대로다. Claude 는 맥락을 정리할 수 있지만 이유를 대신 쓰지 않는다. pitch 는 이 문장과 한 글자라도 다른 인용을 거부한다.
+- **사용자의 결정은 사용자의 말로.** 결정 기록의 `>` 인용은 사용자가 한 말 그대로다. Claude 는 맥락을 정리할 수 있지만 이유를 대신 쓰지 않는다. 슬라이드의 결정 장은 이 문장을 렌더러가 직접 넣으므로 다듬을 길이 없다.
 - **기록할 결정만 기록.** 되돌리기 어렵고 · 맥락 없이 보면 이상하고 · 진짜 대안이 있었던 것만. 나머지는 스펙의 규칙 한 줄이다.
 - **결정은 지우지 않고 대체한다.** 과제 폴더는 git 이 아닐 수 있고, 발표에서 "왜 바꿨나"를 설명해야 한다.
-- **그림은 규칙과 함께 낡지 않게.** 스펙의 규칙 ID 는 흐름도 분기 이름과 테스트 이름에 같이 들어간다. `spec.mjs check` 가 규칙 ↔ 그림의 어긋남을, `fde-trace` 가 규칙 ↔ 테스트의 어긋남을 잡는다.
-- **모양은 스크립트, 내용은 모델.** 모델은 md·JSON 을 쓰고 검사·렌더는 스크립트가 한다. 장부는 `done` 기록 전에 산출물을 직접 다시 검사한다(`HARD_CHECKS`).
-- **숨길 수 없는 칸은 렌더러가 넣는다.** 임시 결정과 실패한 테스트는 앱 상단 띠·analysis·PT 위험 슬라이드·품의서에 자동으로 실린다.
-- **시드 = 고정 경계값 + seed 고정 faker.** 판정이 갈리는 경계·예외 행은 손으로 쓴 fixture(행마다 무엇을 증명하는지 주석), 나머지 대량 행은 `@faker-js/faker` 의 `ko` 로케일 + `faker.seed(<실습번호>)`. 랜덤만으로는 경계값이 나온다는 보장이 없고, seed 를 고정하지 않으면 v1/v2 비교를 설명할 수 없다.
-- **확인한 것만 확인.** 열어 보지 못한 원천 자료는 `미확인` 으로 표시한다.
+- **그림은 규칙과 함께 낡지 않게.** 스펙의 규칙 ID 는 흐름도 분기 이름과 테스트 이름에 같이 들어간다. `spec.mjs check` 가 규칙 ↔ 그림의 어긋남을 잡는다.
+- **요약은 자료가 말한 것만.** `fde-brief` 는 한 불렛에 사실 하나, 출처 위치를 달고, 자료에 없는 것은 "자료에 없는 것"으로 따로 적는다. 추천을 섞지 않는다.
+- **모양은 스크립트, 내용은 모델.** 모델은 md·JSON 을 쓰고 검사·렌더는 스크립트가 한다. 발표 슬라이드의 디자인·순서·글자 크기·장당 분량은 렌더러가 정하므로 어떤 과제든 같은 틀로 나온다.
+- **숨길 수 없는 칸은 렌더러가 넣는다.** 임시 결정은 발표의 위험 장에 자동으로 실린다.
+- **확인한 것만 확인.** 열어 보지 못한 자료는 읽은 척하지 않는다. 슬라이드의 숫자는 출처 문장이나 CSV 계산에서만 온다. 아니면 `추정` 으로 표시된다.
 
 ## 스크립트
 
 | 파일 | 역할 |
 |---|---|
-| `fde-ledger.mjs` | 장부 · 기록 전 재검사 · `next` |
 | `decisions.mjs` | 결정 기록 `new` · `check` · `build`(→ `.fde/decisions.json`) · `loadDecisions` |
 | `spec.mjs` | 모듈 스펙 `new` · `check`(규칙 ↔ 흐름도 · 결정 참조) |
 | `handoff.mjs` | 게시판 `init` · `check`(길이 · 인용 · 경로 · 결정 참조) · `session`(일회용 넘김 경로) |
-| `render.mjs` | brief 검증 → HTML |
-| `scaffold.mjs` | `gen` 뼈대 생성(덮어쓰지 않음) · `check` 뼈대 검사 |
-| `trace.mjs` | 추적표 검증 + 테스트 실제 실행(TAP) → `analysis.md` |
-| `pitch.mjs` | PT 검증 → `pitch/index.html` · `pitch/memo.html` |
+| `pitch.mjs` | 슬라이드 `init`(빈 틀) · 검증 → `pitch/index.html` · `check` |
+| `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |
+| `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
 
-규격: `references/ledger.md`(문서 셋·장부), `references/brief-schema.md`, `references/source-notes-schema.md`, `references/schemas.md`.
+규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`.
 
 ## 테스트
 
@@ -79,4 +75,9 @@ node --test 'plugins/seokit-fde/scripts/*.test.mjs'
 
 ## 바뀐 것 (2026-12)
 
-`fde-checkin` · `fde-checkout` · `fde-defend` · `fde-decide` 와 장부의 단계 게이트를 뺐다. 실습 00023 에서 결정이 HANDOFF 한 파일(300KB)에 쌓이고, 단계 게이트가 실제 진행(모듈마다 설계·구현이 겹침)과 어긋났기 때문이다. 결정은 `fde-decision`, 진행 상태는 `fde-handoff`, 모듈 정의는 `fde-spec` 이 맡는다. 옛 과제의 `.fde/decisions.json`·장부는 그대로 읽힌다.
+- `fde-checkin` · `fde-checkout` · `fde-defend` · `fde-decide` 와 장부의 단계 게이트를 뺐다. 실습 00023 에서 결정이 HANDOFF 한 파일(300KB)에 쌓이고, 단계 게이트가 실제 진행(모듈마다 설계·구현이 겹침)과 어긋났기 때문이다. 결정은 `fde-decision`, 진행 상태는 `fde-handoff`, 모듈 정의는 `fde-spec` 이 맡는다.
+- `fde-scaffold` · `fde-trace` 와 장부(`fde-ledger.mjs`)를 뺐다. 실제 과제(00023)에서 trace 는 한 번도 쓰이지 않았고, scaffold 는 뼈대를 한 번 만든 뒤 앱을 손으로 다시 짰다.
+- `fde-brief` 는 HTML·`brief.json`·장부 대신 대화에 쓰는 불렛 요약이 됐다. 실습 문서뿐 아니라 사용자가 가리킨 어떤 자료든 받는다.
+- `fde-pitch` 는 1쪽 품의서를 빼고, 어떤 과제든 같은 모양의 슬라이드를 내는 프레임이 됐다(`fde-pitch/3`). 5초 기준(결론 제목 + 시각 요소 하나 + 본문 40자, 24px 이상)과 넘침 검사를 렌더러가 강제하고, 추적표·체크아웃 없이 `sources` 와 결정 기록만으로 출처를 검사한다.
+
+옛 과제의 `.fde/decisions.json` 은 그대로 읽힌다. 옛 `.fde/ledger.json`·`brief.json` 은 남아 있어도 아무 스킬도 읽지 않는다.

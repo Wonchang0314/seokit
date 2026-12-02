@@ -3,15 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validateBrief } from './render.mjs';
 import { parseDecisionMd, validateRecords, toDecisionsJson, loadDecisions, template as decisionTemplate } from './decisions.mjs';
 import { validateSpec, template as specTemplate } from './spec.mjs';
 import { validateHandoff, template as handoffTemplate, MAX_LINES } from './handoff.mjs';
-
-test('brief: 모듈이 없는 근거 번호를 가리키면 실패', () => {
-  const e = validateBrief({ schema: 'fde-brief/1', evidence: [{ id: '00001', fact: 'a', source: 'b' }], modules: [{ no: 1, name: 'm', plain: 'p', logic: 'l', evidenceIds: ['00007'] }] });
-  assert.match(e.join(), /없는 자료번호 00007/);
-});
 
 // ---------- 결정 기록 (decisions/*.md) ----------
 const md = (over = {}) => {
@@ -165,32 +159,4 @@ test("HANDOFF: '(D0001 대체)' 처럼 대체 관계를 밝히는 언급은 허�
   assert.deepEqual(validateHandoff(ok, { exists: () => true, records: recs }), []);
   const bare = board().replace('- D0001 바꿀 수 없는 행만 보류', '- D0001 옛 방식');
   assert.match(validateHandoff(bare, { exists: () => true, records: recs }).join('\n'), /대체된 결정 D0001/);
-});
-
-// ---------- brief 원본 대조 ----------
-const minimalBrief = (over = {}) => ({
-  schema: 'fde-brief/1', meta: { practiceId: '00022', company: 'c', title: 't', oneLiner: 'o' },
-  story: { situation: 's', problem: 'p', goal: 'g', whyHard: ['w'] }, glossary: [{ term: 't', plain: 'p' }],
-  evidence: [{ id: '00001', fact: 'f', source: 's' }], modules: [{ no: 1, name: 'm', plain: 'p', logic: 'l' }],
-  dod: [{ no: 1, text: 't', howToCheck: 'h' }], decision: { question: 'q', options: [{ label: 'a' }] },
-  openQuestions: [{ q: 'q', whyNow: 'w', hold: 'h' }],
-  sources: [{ kind: 'file', label: 'l', location: 'x', status: '미확인', whyRead: 'w' }], ...over,
-});
-
-test('원천 자료를 하나도 안 읽었으면 원본 대조 없이 통과 (00017 하위 호환)', () => {
-  assert.deepEqual(validateBrief(minimalBrief()), []);
-});
-
-test("'확인' 자료가 있으면 근거마다 verdict 와 refs 가 필수", () => {
-  const read = [{ kind: 'file', label: 'l', location: 'x', status: '확인', whyRead: 'w' }];
-  assert.match(validateBrief(minimalBrief({ sources: read })).join(), /verdict 없음/);
-  const noRefs = minimalBrief({ sources: read, evidence: [{ id: '00001', fact: 'f', source: 's', verdict: '원본 일치' }] });
-  assert.match(validateBrief(noRefs).join(), /refs 없음/);
-  const ok = minimalBrief({ sources: read, evidence: [{ id: '00001', fact: 'f', source: 's', verdict: '원본 일치', refs: [{ file: 'a.md', loc: 'L10' }] }] });
-  assert.deepEqual(validateBrief(ok), []);
-});
-
-test('읽은 자료 없이 conflicts 를 쓰면 실패', () => {
-  const b = minimalBrief({ conflicts: [{ topic: 't', mdSays: 'a', sourceSays: 'b', file: 'f', loc: 'L1', impact: 'i' }] });
-  assert.match(validateBrief(b).join(), /읽은 자료만/);
 });
