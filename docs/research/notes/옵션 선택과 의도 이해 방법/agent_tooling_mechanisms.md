@@ -155,3 +155,134 @@ There are four families of visual surface: (a) Claude Code artifacts (hosted pag
 - Whether artifact page capabilities (`artifact`, `db`, `comments`) are documented publicly beyond what the session's tools described: not checked against a public page; treat the [obs] bullet as session-observed only.
 - No comparative data found on local-HTML vs. terminal-question choice quality or speed.
 - v0, Lovable, Bolt, Figma Make, Replit Agent variant/preview features: could not verify (hosts not reachable; WebSearch budget exhausted).
+
+## 5. Job 2 — What do output styles (Explanatory, Learning, custom, plugin-shipped) do, and what is known about their effect on understanding?
+
+### Takeaway
+Explanatory and Learning are current built-in output styles that add "Insight" blocks or hand small pieces of work to the human; a plugin can ship its own style and even force it on. Anthropic's own study shows that how a person uses AI changes how much they understand, but no data was found that measures the output styles themselves.
+
+### Cited Findings
+- **Built-in styles.** Besides Default: Proactive, Concise, Explanatory and Learning. Explanatory: "Claude adds short `Insight` blocks that explain the choices behind the code it writes" (block header `★ Insight ─────`, with "two or three points"). Learning: Claude "leaves small pieces of code for you to write yourself", marks the place with a `TODO(human)` comment, shows a "Learn by Doing" request with Context / Your Task / Guidance, and "Claude then stops and waits". [S] — [Output styles](https://code.claude.com/docs/en/output-styles)
+- **Custom styles.** Markdown files in `~/.claude/output-styles`, `.claude/output-styles`, or managed settings. Frontmatter: `name`, `description`, `keep-coding-instructions` (default false), and `force-for-plugin`: "Plugin output styles only... apply this style automatically whenever the plugin is enabled. Overrides the user's `outputStyle` setting". [S] — [Output styles](https://code.claude.com/docs/en/output-styles)
+- **Plugin-shipped styles.** "Plugins can also ship output styles in an `output-styles/` directory"; they appear as `<plugin>:<name>`; the manifest key is `outputStyles`. [S] — [Output styles](https://code.claude.com/docs/en/output-styles); [Plugin components](https://code.claude.com/docs/en/plugins/components)
+- **Switching.** `outputStyle` setting (case-sensitive); `/output-style` needs v2.1.269+; a mid-session switch applies from the next message since v2.1.251. [S] — [Output styles](https://code.claude.com/docs/en/output-styles)
+- **Scope and strength.** "Output styles apply to the main conversation and to a fork... Other subagents run their own system prompt, so styles don't change how they respond". "An output style gives Claude instructions to follow. It doesn't guarantee..." "The built-in Explanatory and Learning styles produce longer responses than Default by design". [S] — [Output styles](https://code.claude.com/docs/en/output-styles)
+- **Same effect through a SessionStart hook.** The official `explanatory-output-style` and `learning-output-style` plugins inject their instructions with a SessionStart hook that emits `hookSpecificOutput.additionalContext`. The Learning prompt tells Claude to "identify opportunities where the user can write 5-10 lines of meaningful code that shapes the solution" and to ask with a Context / Request / Guidance pattern. [F] — [anthropics/claude-plugins-official `plugins/explanatory-output-style` @e599fbc, 2026-12-02](https://github.com/anthropics/claude-plugins-official/tree/e599fbc/plugins/explanatory-output-style); [`plugins/learning-output-style`](https://github.com/anthropics/claude-plugins-official/tree/e599fbc/plugins/learning-output-style)
+- **Conflict between sources.** The plugin README says it "recreates the deprecated Explanatory output style" [F] — [explanatory-output-style README](https://github.com/anthropics/claude-plugins-official/blob/e599fbc/plugins/explanatory-output-style/README.md); contradicted by the current docs page, which lists Explanatory and Learning as built-in styles [S] — [Output styles](https://code.claude.com/docs/en/output-styles). The docs page is newer in content (mentions v2.1.269); the README appears stale.
+- **Evidence on understanding (Anthropic study, published January 29, 2026).** 52 (mostly junior) engineers learned the Trio library with or without AI help. "the AI group averaged 50% on the quiz, compared to 67% in the hand-coding group" (Cohen's d=0.738, p=0.01); the AI group "scored 17% lower". High-scoring interaction patterns (≥65%): generation-then-comprehension (n=2), hybrid code-explanation (n=3), conceptual inquiry (n=7). Low-scoring patterns (<40%) include AI delegation (n=4). The article mentions "Claude Code Learning and Explanatory mode" as existing features. [F — article text extracted] — [Anthropic, "How AI assistance impacts the formation of coding skills"](https://www.anthropic.com/research/AI-assistance-coding-skills)
+
+### Inferences
+- (Inference) seokit already injects rules.md through one SessionStart hook, which is exactly the delivery route the official explanatory/learning plugins use. An "explain the choice" rule can ride on the existing hook; a separate output style is only needed if the user should be able to switch it with `/output-style`.
+- (Inference) `force-for-plugin` would override the user's own style setting. For a solo practitioner's own plugin that is acceptable; for a shared plugin it is intrusive.
+- (Inference) Styles do not reach non-fork subagents, so a "cold reader" subagent will not inherit an explanatory style. That is desirable for a cold reader.
+- (Inference) The study's high-scoring patterns all have the human ask or answer something about the result (ask for explanation, ask conceptual questions). That supports interaction-based checks of understanding (section 7 and 10) over longer explanations. The study is about learning a library, with small subgroups (n=2 to n=7), not about approving plans; the transfer is my inference.
+
+### Gaps
+- No data found that measures the effect of the Explanatory or Learning style on comprehension, review speed, or error catching.
+- The docs do not publish the full system-prompt text of the built-in styles; only the plugin re-creations are readable.
+
+## 6. Job 2 — Which built-in Claude Code features explain work or help the human review it?
+
+### Takeaway
+Claude Code has several small explanation aids — side questions (`/btw`), recaps, a "You should know" side agent that surfaces unannounced tradeoffs, a per-turn diff panel, and fresh-subagent code review — but no general `/explain` command and no built-in "walk me through this plan" feature was found.
+
+### Cited Findings
+- **`/btw` side question.** "ask a question about your current work without adding to the conversation history"; no tool access; replays the newest 20 exchanges; `f` forks the answer into a background subagent; `c` copies; works on an open subagent transcript (v2.1.314+); Desktop side chat (Cmd+;); VS Code panel (v2.1.227+). v2.1.334 added "Quote and Side question for text selected in a reply" in VS Code. [S] — [Interactive mode](https://code.claude.com/docs/en/interactive-mode); [Changelog](https://code.claude.com/docs/en/changelog)
+- **Session recap.** A one-line recap appears after at least 3 minutes away and at least 3 turns; `/recap` on demand; capped at 400 characters. [S] — [Interactive mode](https://code.claude.com/docs/en/interactive-mode)
+- **"You should know" (built-in mod `cc-plugin-you-should-know@builtin`, off by default, v2.1.287+).** A side agent "looks for one thing you should know but might have missed, such as a tradeoff Claude chose without calling it out"; choices "1: Learn more 2: Knew this already 0: Dismiss"; the main agent does not see the note unless the user picks "Chat in main session". v2.1.288 (October 2, 2026): notes "say \"we\", \"the main agent\" or \"you\" depending on who was responsible for a decision". v2.1.333 (November 30, 2026): a topic from an earlier session can come up again in different words; exact repeats are dropped. [S] — [Interactive mode](https://code.claude.com/docs/en/interactive-mode); [Changelog](https://code.claude.com/docs/en/changelog)
+- **`/diff` panel.** Fullscreen (≥110 columns, v2.1.287+), with per-turn views T1, T2…, and an `ask` button that attaches a file's diff to the next prompt. [S] — [Interactive mode](https://code.claude.com/docs/en/interactive-mode)
+- **Review commands.** `/code-review [low..max|ultra] [--fix] [--comment]`; `/simplify` (four parallel review agents); `/security-review`. "/code-review reviews the diff in a fresh subagent that never saw your conversation. It isn't swayed by the reasoning that produced the code." [S] — [Commands](https://code.claude.com/docs/en/commands); [Best practices](https://code.claude.com/docs/en/best-practices)
+- **Other aids.** Prompt suggestions (Tab to accept), `/insights` (HTML usage report; not in cloud), `/copy`, `/export`, `/focus`, `/voice` (dictation). [S] — [Interactive mode](https://code.claude.com/docs/en/interactive-mode); [Commands](https://code.claude.com/docs/en/commands)
+- **Desktop.** Code review card with "Walk through in changes"; inline comments on the diff. [S] — [Desktop](https://code.claude.com/docs/en/desktop)
+- **`/goal`.** A "built-in shortcut for a session-scoped prompt-based Stop hook": a stated condition is checked each time Claude tries to stop. [S] — [Goal](https://code.claude.com/docs/en/goal)
+- **No `/explain`.** The commands page lists no `/explain` command. [S] — [Commands](https://code.claude.com/docs/en/commands)
+- **Sample mod for replaying a turn.** `replay-theater` "adds a `/replay` command that steps through the file edits Claude made in the last turn". [S] — [anthropics/claude-code-playground mods @569c528](https://github.com/anthropics/claude-code-playground/tree/569c528/claude-code/mods)
+
+### Inferences
+- (Inference) "You should know" is the closest built-in match to Job 2's failure mode (a decision made silently). Its design choices are reusable in a skill without the mod: one item only, produced by a separate agent, with a three-way response (learn more / knew this / dismiss), and attribution of who made the decision.
+- (Inference) `/btw` gives the human a cheap way to ask "why?" without polluting context; a skill's output can point to it ("ask `/btw` about any rule ID").
+- (Inference) All of these aids explain code changes or conversation state. None targets a plan or a spec document; that gap is filled only by community skills (section 10).
+
+### Gaps
+- No usage or effectiveness data found for `/btw`, recap, or "You should know".
+- The prompt used by the "You should know" side agent was not read (built-in mod source exists under `anthropics/claude-code` `mods/`, not opened).
+
+## 7. Job 2 — How does subagent context isolation work, and how is it used as a "fresh reader" test of a document?
+
+### Takeaway
+A non-fork subagent starts with no conversation history, so it is a usable stand-in for a reader who has only the document. Official Anthropic skills and several community plugins already use this as a comprehension test; the shared design is that the fresh reader reports questions or a restatement, not a quality score.
+
+### Cited Findings
+- **Isolation.** "Each subagent starts with a fresh, isolated context window. It doesn't see your conversation history, the skills you've already invoked, or the files Claude has already read." It does load the CLAUDE.md hierarchy unless `omitClaudeMd` is set (Explore and Plan skip it); output style and auto memory do not reach non-fork subagents. [S] — [Subagents](https://code.claude.com/docs/en/sub-agents)
+- **Frontmatter relevant to a reader agent.** `tools`, `disallowedTools`, `model` (sonnet/opus/haiku/fable/ID/inherit), `maxTurns`, `skills` (preload), `omitClaudeMd`, `effort`, `background`, `isolation: worktree`, `memory`. Plugin-shipped subagents ignore `hooks`, `mcpServers`, `permissionMode` and `initialPrompt`. [S] — [Subagents](https://code.claude.com/docs/en/sub-agents)
+- **Forks are the opposite.** A fork (`/subtask`) inherits the whole conversation. [S] — [Subagents](https://code.claude.com/docs/en/sub-agents)
+- **Skill with `context: fork`.** "The subagent doesn't see your conversation history"; despite the name it "doesn't run in a fork of the current conversation"; it runs in the background by default (`background: false` to wait). [S] — [Skills](https://code.claude.com/docs/en/skills)
+- **Background default.** From the main conversation subagents run in the background by default; `CLAUDE_CODE_FORK_SUBAGENT=0` lets Claude wait; background subagents have a reduced tool set. [S] — [Subagents](https://code.claude.com/docs/en/sub-agents)
+- **Official guidance: review against the spec, fresh.** Best-practices example prompt: "use a subagent to review the rate limiter diff against SPEC.md... skip style"; and after an interview-written spec, "start a fresh session to build from it". [S] — [Best practices](https://code.claude.com/docs/en/best-practices)
+- **Anthropic `doc-coauthoring` skill, Stage 3 "Reader Testing".** "Test the doc with a fresh Claude (no context)"; "Generate 5-10 questions that readers would realistically ask"; "For each question, invoke a sub-agent with just the document content and the question". [F] — [anthropics/skills `skills/doc-coauthoring/SKILL.md` @6e83444, 2026-12-01](https://github.com/anthropics/skills/blob/6e83444/skills/doc-coauthoring/SKILL.md)
+- **superpowers "Builder check".** "Builder check: dispatch a fresh subagent with `builder-check-prompt.md`". The prompt tells the subagent: "You will not be able to talk to the person who wrote it... Report only the questions you'd still need answered before you could plan this well". [F] — [obra/superpowers `skills/brainstorming/builder-check-prompt.md` v7.0.2 @22f0b46](https://github.com/obra/superpowers/blob/22f0b46/skills/brainstorming/builder-check-prompt.md)
+- **Charrette `cold-read`.** "You stand for the agent who will carry this plan out with nothing but the document". Output has three parts: What you would build / Your questions / a verdict `ready` or `not ready`. Checks: every term defined, every decision has its reason, every done-when is checkable. "You judge clarity, not the design". [F] — [Ovich/charrette `skills/plan/cold-read/SKILL.md` @1ff5302, 2026-12-02](https://github.com/Ovich/charrette/blob/1ff5302/skills/plan/cold-read/SKILL.md)
+- **BMAD "Second opinion".** In `bmad-walkthrough`, a move that calls a "fresh subagent that does not have this review's conversation". [F] — [bmad-code-org/BMAD-METHOD `skills/method/bmad-walkthrough` v7.1.0 @6f79ae3, 2026-11-30](https://github.com/bmad-code-org/BMAD-METHOD/tree/6f79ae3/skills/method/bmad-walkthrough)
+
+### Inferences
+- (Inference) seokit's cold-reader subagent matches an established pattern. Three refinements appear across the sources and are cheap to copy: (1) have the reader restate "what I would build" so the author can compare it with the intent (Charrette); (2) ask only for unanswered questions, not praise or scores (superpowers); (3) pre-write 5–10 realistic reader questions and answer each from the document alone (doc-coauthoring).
+- (Inference) A subagent still loads CLAUDE.md, and seokit's SessionStart hook may also inject rules.md into subagent context depending on how it is wired. For a truly cold read the agent definition should set `omitClaudeMd: true` and be given only the document path. Whether SessionStart context reaches subagents was not verified.
+- (Inference) A cold reader tests whether the document is self-sufficient for an agent or outsider. It does not test whether the human author understands the document. Those are different checks; the second needs the human in the loop (section 10: play-back, walkthrough, whiteboard-defense).
+
+### Gaps
+- No evidence found on how well a fresh-subagent read predicts a real human reader's misunderstanding.
+- Whether SessionStart-injected `additionalContext` is visible to subagents: not found in the sections read.
+
+## 8. Cross-cutting — What can hooks do for Job 1 and Job 2?
+
+### Takeaway
+Hooks can enforce "ask before deciding" and "explain before stopping" from outside the model: a Stop hook can send Claude back to work with a reason, a PreToolUse/PermissionRequest hook can intercept AskUserQuestion and ExitPlanMode, and prompt-type hooks let a small model judge a condition without any script. A dependency-free plugin can use command hooks (Node scripts) and prompt hooks.
+
+### Cited Findings
+- **Events.** SessionStart, Setup, UserPromptSubmit, UserPromptExpansion, PreSkillShellCommand, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure, PostToolBatch, Notification, MessageDisplay, SubagentStart, SubagentStop, TaskCreated, TaskCompleted, Stop, StopFailure, TeammateIdle, InstructionsLoaded, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, PreModelSwitch, PostModelSwitch, Elicitation, ElicitationResult, SessionEnd; `Interrupt` was added in v2.1.335 (December 3, 2026). [S] — [Hooks reference](https://code.claude.com/docs/en/hooks); [Changelog](https://code.claude.com/docs/en/changelog)
+- **Handler types.** Five: `command`, `http`, `mcp_tool`, `prompt`, `agent`. All five are supported on PermissionDenied, PostToolBatch, PostToolUse, PostToolUseFailure, PreToolUse, Stop, SubagentStop, TaskCompleted, TaskCreated, TeammateIdle, UserPromptExpansion, UserPromptSubmit. SessionStart supports only `command` and `mcp_tool`. Up to 12 prompt/agent hooks run at once. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Stop hook.** Input includes `stop_hook_active`, `last_assistant_message`, `background_tasks`, `session_crons`. Output `decision: "block"` with `reason`, or `hookSpecificOutput.additionalContext`; exit code 2 makes stderr the reason. There is an "8-consecutive-continuation cap" that "resets each time Claude calls a tool"; `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` raises it. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Prompt hooks.** `type: "prompt"`, a `prompt` containing `$ARGUMENTS`, optional `model`, `timeout` (default 30 seconds), `continueOnBlock`; the model must answer `{"ok": true|false, "reason", "impossible"}`; on Stop, `ok: false` feeds the reason back and the turn continues. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Agent hooks.** Experimental; run "After up to 50 turns" at most; tools Read/Grep/Glob. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Interactive tools in hooks.** PreToolUse can pre-answer AskUserQuestion via `updatedInput` (section 1); the ExitPlanMode payload carries the plan (section 2); in Cowork cloud sessions `updatedToolOutput` is ignored for AskUserQuestion and ExitPlanMode. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **MessageDisplay.** Replaces assistant text for display only; Claude never sees the replacement. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Elicitation / ElicitationResult.** Fire when an MCP server requests user input; the matcher is the MCP server name. [S] — [Hooks reference](https://code.claude.com/docs/en/hooks)
+- **Scoped hooks.** Skills and agents can declare `hooks` in frontmatter; plugin-shipped subagents ignore `hooks`. [S] — [Skills](https://code.claude.com/docs/en/skills); [Subagents](https://code.claude.com/docs/en/sub-agents)
+- **SessionStart context injection.** A command hook emits `hookSpecificOutput.additionalContext`; this is how the official explanatory/learning plugins work. [F] — [anthropics/claude-plugins-official `plugins/explanatory-output-style/hooks/hooks.json` @e599fbc](https://github.com/anthropics/claude-plugins-official/blob/e599fbc/plugins/explanatory-output-style/hooks/hooks.json)
+- **Real example of intercepting plan approval.** Plannotator (section 2). [F] — [backnotprop/plannotator `apps/hook/hooks/hooks.json` @0f97598](https://github.com/backnotprop/plannotator/blob/0f97598/apps/hook/hooks/hooks.json)
+
+### Inferences
+- (Inference) A PostToolUse or Stop command hook written as a dependency-free Node script could check a seokit decision record for its required fields (the user's verbatim sentence, a recommendation, a reversal cost) and block with a reason when one is missing. That turns the existing "max 3 options + recommendation + reversal cost" rule from an instruction into a check.
+- (Inference) A prompt-type Stop hook ("did the last message present a customer-visible decision without asking?") is possible with no script, but it adds a model call on every stop and is bounded by the 8-continuation cap.
+- (Inference) MessageDisplay cannot help Job 2 through the model, because Claude does not see the replacement; it could only reformat what the human sees.
+
+### Gaps
+- No documented hook event fires specifically "when Claude makes a decision without asking"; detecting that needs a prompt/agent hook or a transcript check.
+- Reliability and cost data for prompt-type Stop hooks: not found.
+- (tdd-guard and hookify were excluded from this research on instruction; they are covered in earlier reports.)
+
+## 9. Cross-cutting — Which skill, plugin-component, memory and eval mechanics matter for building these two jobs into a plugin?
+
+### Takeaway
+Skills can take arguments, run shell output into their own prompt, restrict or grant tools, fork into an isolated subagent, and carry their own hooks; plugins can also ship output styles, workflows, agents and (since v2.1.269) eval suites. The main constraints are context budget (skills stay in context and are trimmed after compaction) and the fact that forked skills cannot ask the human.
+
+### Cited Findings
+- **Skill frontmatter.** `name`, `description` (description plus `when_to_use` is truncated at 1,536 characters), `when_to_use`, `argument-hint`, `arguments`, `disable-model-invocation`, `user-invocable`, `allowed-tools` (a grant that lasts only for the invoking turn), `disallowed-tools`, `model`, `effort` (low/medium/high/xhigh/max), `context: fork`, `agent`, `background` (default true with fork), `hooks`, `paths`, `shell`, `metadata`, `license`, `compatibility`. Unknown fields are ignored silently. [S] — [Skills](https://code.claude.com/docs/en/skills)
+- **Substitutions.** `$ARGUMENTS`, `$ARGUMENTS[N]`, `$N`, `$name`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}`, `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}`. Dynamic context: `` !`<command>` `` inline and ```` ```! ```` blocks run before the skill text reaches Claude. Documented pattern: `allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/render.sh" *)`. [S] — [Skills](https://code.claude.com/docs/en/skills)
+- **Context lifecycle.** Invoked skill content stays in context; after compaction skills are re-attached "keeping the first 5,000 tokens of each" within a shared 25,000-token budget. [S] — [Skills](https://code.claude.com/docs/en/skills)
+- **Forked skills.** Run in a subagent without the conversation history, in the background by default; edits made by a background fork are outside checkpoints. [S] — [Skills](https://code.claude.com/docs/en/skills); [Checkpointing](https://code.claude.com/docs/en/checkpointing)
+- **Bundled skills relevant here.** `/code-review`, `/simplify`, `/run`, `/verify`, `/design`, `/design-sync`, `/whiteboard`, `/slides`, `/dataviz`, `/artifact-capabilities`, `/artifact-diagramming`, `/workflow-authoring`, `/batch`, `/loop`, `/debug`. [S] — [Commands](https://code.claude.com/docs/en/commands)
+- **Plugin components.** Skills, agents, hooks (and mod modules), MCP servers, output styles (`output-styles/`), workflows (`workflows/`), evals (`evals/`). [S] — [Plugin components](https://code.claude.com/docs/en/plugins/components); [Workflows](https://code.claude.com/docs/en/workflows)
+- **Plugin evals.** `claude plugin eval` (v2.1.269+): an `evals/` directory per plugin; a case is a prompt plus graders (regex, tool-called, judge rubric); runs against a no-plugin baseline; `claude plugin eval init` scaffolds. v2.1.299 (October 14, 2026) added `--disallow-tools` and a `disallowed_tools` case field. [S] — [Plugin evals](https://code.claude.com/docs/en/plugin-evals); [Changelog](https://code.claude.com/docs/en/changelog)
+- **Cloud sessions.** v2.1.335 (December 3, 2026): cloud sessions load plugins and mods found in the repository's `.claude/skills`. [S] — [Changelog](https://code.claude.com/docs/en/changelog)
+- **Memory and rules.** CLAUDE.md: "target under 200 lines"; `.claude/rules/*.md` with `paths:` frontmatter load when matching files are touched; auto memory loads the first 200 lines or 25KB of `MEMORY.md`; project-root CLAUDE.md is re-injected after compaction; AGENTS.md is supported through a built-in mod. [S] — [Memory](https://code.claude.com/docs/en/memory)
+- **Example: interview into a spec.** "Interview me until you could write the spec, then write it to SPEC.md." → "Claude comes back with multiple-choice questions...". [S] — [Best practices](https://code.claude.com/docs/en/best-practices)
+
+### Inferences
+- (Inference) A "tool-called" eval grader can test directly whether a seokit skill calls AskUserQuestion at a customer-visible decision, and a regex grader can test that a decision record contains the required fields. That gives a regression test for Job 1 without any dependency beyond Claude Code itself (v2.1.269+).
+- (Inference) The 5,000-token re-attachment limit after compaction argues for short SKILL.md bodies with details in reference files, which several of the community skills read here already do (Charrette `references/`, BMAD `step-0N-*.md`).
+- (Inference) `!` dynamic context lets a skill start with facts gathered by a Node script (for example the list of rule IDs in a module spec), so the question to the human can cite real IDs.
+
+### Gaps
+- Whether an eval run can simulate a human answer to AskUserQuestion (so the flow after the choice can be tested): not found in the sections read.
+- No documentation found on a recommended maximum SKILL.md length beyond the compaction numbers above.
