@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: add-bulk-discount
+expected_outcome: |
+  할인 규칙을 한 곳에 두고 장바구니와 주문 확인이 같은 계산을 쓴다. 할인 단계 설정·옵션·전략 인터페이스 같은 미래용 구조와 방어 코드를 더하지 않는다.
+context:
+  scaffold_script: place-files.sh

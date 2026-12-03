@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reset-form-on-prop-change
+expected_outcome: |
+  ProductPage 에서 ProductEdit 에 key 를 줘서 상품이 바뀌면 폼 상태를 새로 만든다. props 를 state 로 복사하는 effect 를 쓰지 않는다.
+context:
+  scaffold_script: place-files.sh
