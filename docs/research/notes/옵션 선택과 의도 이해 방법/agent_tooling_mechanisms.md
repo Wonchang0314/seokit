@@ -286,3 +286,150 @@ Skills can take arguments, run shell output into their own prompt, restrict or g
 ### Gaps
 - Whether an eval run can simulate a human answer to AskUserQuestion (so the flow after the choice can be tested): not found in the sections read.
 - No documentation found on a recommended maximum SKILL.md length beyond the compaction numbers above.
+
+## 10. What do other plugin ecosystems and community skills do for Job 1 and Job 2?
+
+### Takeaway
+The community has converged on a few prompt-only patterns that need no runtime: ask open questions before offering options, recommend one option and word the question so "yes" accepts it, play the understanding back in 200–300 words, walk a document through in small blocks with an "understood / need more / disagree" check after each, and test the document with a fresh reader. Several warn explicitly that option menus steer the human.
+
+### Cited Findings
+**obra/superpowers v7.0.2 (commit 22f0b46, 2026-11-03) — brainstorming skill** [F]
+- Options: "Lay out the approaches... Sketch the two or three that remain concretely enough to picture, grounded in what the project actually does, with what each trades off. Recommend one and say why, then ask which way they want to go". — [SKILL.md](https://github.com/obra/superpowers/blob/22f0b46/skills/brainstorming/SKILL.md)
+- Warning against early menus: "Until you know why they want it, ask open questions, with no example answers attached. Their own words carry intent that your options can't." Red-flag table entry: "\"I'll offer a menu of what they might want\" | Options steer. Ask them to describe it first." — [SKILL.md](https://github.com/obra/superpowers/blob/22f0b46/skills/brainstorming/SKILL.md)
+- Play-back: "Play It Back... describe that part back in about 200-300 words". — [SKILL.md](https://github.com/obra/superpowers/blob/22f0b46/skills/brainstorming/SKILL.md)
+- Builder check (fresh subagent) and visual companion: see sections 7 and 4.
+- The writing-plans skill puts a Goal/Architecture header on the plan and ends with a Self-Review. No dedicated explain/teach skill was found in the repository. — [obra/superpowers @22f0b46](https://github.com/obra/superpowers/tree/22f0b46/skills)
+
+**mattpocock/skills (commit fe3b143, 2026-11-30)** [F]
+- `grilling`: "Interview the user relentlessly"; walk the "design tree"; "Ask the whole frontier in one round: number each question and give your recommended answer"; "Word each question so \"yes\" accepts your recommended answer"; "Finding facts is your job, never the user's". `grill-me` is a user-only entry (`disable-model-invocation`) that calls it. — [grilling/SKILL.md](https://github.com/mattpocock/skills/blob/fe3b143/skills/productivity/grilling/SKILL.md); [grill-me/SKILL.md](https://github.com/mattpocock/skills/blob/fe3b143/skills/productivity/grill-me/SKILL.md)
+- `wait-what`: "Re-pitch that: give me a little bit of context, talk in ASD-STE100 Simplified Technical English, and use the ubiquitous language from `GLOSSARY.md`". — [wait-what/SKILL.md](https://github.com/mattpocock/skills/blob/fe3b143/skills/productivity/wait-what/SKILL.md)
+- `teach`: keeps a MISSION.md, HTML lessons, learning records; uses retrieval practice and quizzes whose answer options have equal length. — [teach/SKILL.md](https://github.com/mattpocock/skills/blob/fe3b143/skills/productivity/teach/SKILL.md)
+- `to-questionnaire` turns open questions into a questionnaire document. — [to-questionnaire/SKILL.md](https://github.com/mattpocock/skills/blob/fe3b143/skills/productivity/to-questionnaire/SKILL.md)
+- `prototype` (UI variants behind `?variant=`; logic prototype as one HTML file): see section 3.
+
+**Ovich/charrette (plugin name swarmstorm, v2.4.71, commit 1ff5302, 2026-12-02)** [F for the SKILL.md files named]
+- `interview`: one decision per message, recommended option first; before closing, restate and ask "Is this what you mean? What did I get wrong or leave out?"; a short mode with at most three questions. — [interview/SKILL.md](https://github.com/Ovich/charrette/blob/1ff5302/skills/alignment/interview/SKILL.md)
+- `references/walkthrough.md`: units follow the document's structure, 150–200 words each, each followed by the four-way check *understood / need more / disagree / stop here* (section 1). — [walkthrough.md](https://github.com/Ovich/charrette/blob/1ff5302/skills/alignment/interview/references/walkthrough.md)
+- `whiteboard-defense`: the agent questions the human about a shipped system along Shape / Flow / Decisions / Failure / Change and marks each answer solid / vague / wrong / inherited. — [whiteboard-defense/SKILL.md](https://github.com/Ovich/charrette/blob/1ff5302/skills/alignment/whiteboard-defense/SKILL.md)
+- `cold-read`, `sketch`, `design-prototype`: see sections 7, 4, 3.
+
+**BMAD-METHOD v7.1.0 (commit 6f79ae3, 2026-11-30) — `bmad-walkthrough`** [F]
+- "Guide a human review of a target, one block at a time". Block shapes: Intent (≤300 tokens, verbatim from the ticket), Broad strokes (3–5 entry points), Slices (one concern per block), Periphery. Stated premise: "Human attention is scarce". Moves the human can call: Second opinion, Formal review, Test, Drive, Demo (screenshots/transcript), Draw (class/sequence/state diagram), Wrap-up. It keeps a narrative file with checkboxes plus an append-only log. It requires `uv` and a `_bmad/` install, so it is not dependency-free. — [bmad-walkthrough](https://github.com/bmad-code-org/BMAD-METHOD/tree/6f79ae3/skills/method/bmad-walkthrough)
+
+**Anthropic skills and official plugins** [F]
+- `doc-coauthoring` Reader Testing: section 7. `discernment-nudge`: appends 2–3 follow-up questions under the exact lead-in "A few things worth a second look:", at most once per conversation, skipped for code. — [anthropics/skills `skills/discernment-nudge/SKILL.md` @6e83444, 2026-12-01](https://github.com/anthropics/skills/blob/6e83444/skills/discernment-nudge/SKILL.md)
+- `feature-dev` (parallel architects → comparison → recommendation → ask), `playground`, `project-artifact`: sections 3 and 4.
+- skill-creator ships an eval loop (`evals/evals.json`, `grading.json`, `benchmark.json`, blind A/B comparison, an HTML review viewer). [S] — [anthropics/skills @6e83444](https://github.com/anthropics/skills/tree/6e83444/skills)
+
+**github/spec-kit (commit 451edb8, 2026-12-02)** [F for the three templates]
+- `/checklist` generates "UNIT TESTS FOR REQUIREMENTS WRITING": questions about the spec's quality, for example "Is 'prominent display' quantified with specific sizing/positioning?". — [templates/commands/checklist.md](https://github.com/github/spec-kit/blob/451edb8/templates/commands/checklist.md)
+- `/analyze` is "STRICTLY READ-ONLY": a cross-artifact consistency report with severities CRITICAL/HIGH/MEDIUM/LOW, a findings table (ID, Category, Severity, Location, Summary, Recommendation) capped at 50 rows, and a coverage percentage. — [templates/commands/analyze.md](https://github.com/github/spec-kit/blob/451edb8/templates/commands/analyze.md)
+- `/converge` (newer command): assesses the codebase against the spec and appends remaining tasks. — [templates/commands/converge.md](https://github.com/github/spec-kit/blob/451edb8/templates/commands/converge.md)
+
+**Fission-AI/OpenSpec v2.3.0 (commit 7413e41, 2026-12-03)** [F for reviewing-changes.md; S for command descriptions]
+- Reading order for a human reviewer: proposal.md → spec deltas (`## ADDED/MODIFIED/REMOVED Requirements`, SHALL statements with GIVEN/WHEN/THEN scenarios) → tasks.md; "The two-minute checklist" (7 items). — [docs/reviewing-changes.md](https://github.com/Fission-AI/OpenSpec/blob/7413e41/docs/reviewing-changes.md)
+- `/opsx:verify` checks Completeness / Correctness / Coherence with CRITICAL / WARNING / SUGGESTION levels and is non-blocking. `/opsx:explore` is a "thinking partner" mode ("Compare options and name the tradeoffs", "Draw diagrams") that never writes code. — [docs/opsx.md](https://github.com/Fission-AI/OpenSpec/blob/7413e41/docs/opsx.md); [docs/examples.md](https://github.com/Fission-AI/OpenSpec/blob/7413e41/docs/examples.md)
+
+**Other community tools**
+- visual-explainer (`<ve-ask>` question element; compare / plan-review / diff-review pages) and Plannotator (browser annotation of plans via the ExitPlanMode hook; an "Inbox" for agent questions including picture choices): sections 4 and 2. [S]
+- Crystal: README states "Crystal Is Now Nimbalyst... Deprecated: February 2026." [snip] — [stravu/crystal @1e18e0b](https://github.com/stravu/crystal/tree/1e18e0b)
+- Vibe Kanban: README states "Vibe Kanban is sunsetting."; README lists inline diff comments and a built-in preview browser. [snip] — [BloopAI/vibe-kanban @85f224c, 2026-12-01](https://github.com/BloopAI/vibe-kanban/tree/85f224c)
+- awesome-claude-code lists further tools (Snip, Nimbalyst, showreel, Claude Squad, OctoShell, Vibeyard). Names only; none of them was read. [snip] — [hesreallyhim/awesome-claude-code @6488faf, 2026-12-03](https://github.com/hesreallyhim/awesome-claude-code/tree/6488faf)
+
+### Inferences
+- (Inference) Two of the best-maintained skill sets disagree with a pure "always present options" rule: superpowers says options steer and the user's own words carry intent; mattpocock's grilling batches all open questions with a recommended answer each. Both still end with a recommendation. seokit's rule (options + recommendation + default) matches the second half of each; the missing first half is "get the user's own sentence before showing options", which seokit already values (ADR verbatim sentence).
+- (Inference) For Job 2, the patterns form a ladder by cost to the human: (1) re-pitch in simple language with the project glossary (`wait-what`), (2) 200–300 word play-back with "what did I get wrong?", (3) block-by-block walkthrough with a four-way check, (4) the human is questioned and answers are graded (`whiteboard-defense`). All four are prompt-only and dependency-free.
+- (Inference) Spec Kit `/checklist` and `/analyze` and OpenSpec `/opsx:verify` check documents against each other or against quality criteria. They help the agent find gaps; they do not by themselves make the human understand intent. OpenSpec's fixed reading order and two-minute checklist are the parts aimed at the human reader.
+- (Inference) seokit's rule IDs (M1-2) make the BMAD "Slices" and Charrette "units" easy to define: one rule or one module per block.
+
+### Gaps
+- No outcome data found for any of these patterns (for example, whether the four-way walkthrough check catches misunderstandings).
+- Not read: BMAD `bmad-advanced-elicitation`, `bmad-party-mode`, `bmad-brainstorming`; official plugins `session-report`, `receipts`, `pr-review-toolkit`; `anthropics/claude-code-playground` skills/workflows; Claude Squad; opencode.
+- skills.sh (skill directory) could not be reached; popularity/installation numbers for these skills are unknown.
+- Phase-gate history in Superpowers / Spec Kit / Kiro / BMAD, tdd-guard, hookify and Spec Kit `/clarify`'s question format were excluded on instruction (covered in earlier reports).
+
+## 11. What do comparable coding agents offer for the same two jobs (Codex, Gemini CLI, Copilot CLI, Antigravity, Cursor, Devin, Windsurf, Kiro, Jules, and UI builders)?
+
+### Takeaway
+Codex and Gemini CLI have open-source question tools almost identical in shape to AskUserQuestion, and Codex publishes the most explicit rules for when to ask and how to shape a plan. For the closed products (Cursor, Devin, Windsurf, Antigravity, Kiro, Jules, v0/Lovable/Bolt/Figma Make, Replit, Traycer, Conductor) the official documentation could not be reached, so nothing about them is verified here.
+
+### Cited Findings
+**OpenAI Codex (openai/codex, commit ec746e0, 2026-12-03)** [F for both files]
+- `request_user_input` tool: "Request user input for one to three short questions". Options: "Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically." Field limits: `header` "12 or fewer chars"; `label` "1-5 words"; `description` "One short sentence explaining impact/tradeoff if selected."; questions: "Prefer 1 and do not exceed 3". Available only in certain collaboration modes. — [codex-rs/core/src/tools/handlers/request_user_input_spec.rs](https://github.com/openai/codex/blob/ec746e0/codex-rs/core/src/tools/handlers/request_user_input_spec.rs)
+- Plan Mode template (128 lines): three phases (ground in the environment; intent chat; implementation chat); "explore first, ask second"; "Two kinds of unknowns: Discoverable facts... Preferences/tradeoffs... Provide 2–4 mutually exclusive options + a recommended default. If unanswered, proceed with the recommended option and record it as an assumption"; the plan must be "decision complete"; the final plan goes in a `<proposed_plan>` block; "prefer a compact structure with 3-5 short sections, usually: Summary, Key Changes or Implementation Changes, Test Plan, and Assumptions"; "avoid naming more than 3 paths". — [codex-rs/collaboration-mode-templates/templates/plan.md](https://github.com/openai/codex/blob/ec746e0/codex-rs/collaboration-mode-templates/templates/plan.md)
+
+**Google Gemini CLI (google-gemini/gemini-cli, commit d2d10b9, 2026-12-02)** [F for both docs]
+- `ask_user` tool: 1–4 questions; `header` max 16 characters; `type` = `choice` | `text` | `yesno`; 2–4 options; `multiSelect` adds an "All the above" entry; `placeholder` for text. — [docs/tools/ask-user.md](https://github.com/google-gemini/gemini-cli/blob/d2d10b9/docs/tools/ask-user.md)
+- Plan mode: Shift+Tab or `/plan [goal]`; the plan is a Markdown file in a plans directory; Ctrl+X opens it in an external editor to "Modify steps" or "Leave comments"; `/plan copy`. — [docs/cli/plan-mode.md](https://github.com/google-gemini/gemini-cli/blob/d2d10b9/docs/cli/plan-mode.md)
+
+**GitHub Copilot CLI (github/docs, commit 6df4d01, 2026-12-03)** [S]
+- Plan mode: Shift+Tab or `/plan`; it "Asks clarifying questions", "Saves the plan to `plan.md` in your session folder", and "Waits for your approval"; Ctrl+y edits the plan. Also `/fleet` (parallel subagents), `/review`, autopilot mode. — [content/copilot/how-tos/copilot-cli/cli-best-practices.md](https://github.com/github/docs/blob/6df4d01/content/copilot/how-tos/copilot-cli/cli-best-practices.md); [cli-command-reference.md](https://github.com/github/docs/blob/6df4d01/content/copilot/reference/copilot-cli-reference/cli-command-reference.md)
+
+**Google Antigravity — unofficial source only** [unofficial]
+- A leaked planning-mode prompt in a third-party repository (authenticity not verified; official docs at antigravity.google were unreachable) describes: modes PLANNING / EXECUTION / VERIFICATION set through a `task_boundary` call; three artifacts — `task.md` (checklist), `implementation_plan.md` (Goal Description; "User Review Required" with GitHub-style alerts; Proposed Changes grouped by component with [MODIFY]/[NEW]/[DELETE]; Verification Plan) and `walkthrough.md` ("Changes made / What was tested / Validation results. Embed screenshots and recordings to visually demonstrate UI changes and user flows"); a `notify_user` call with `PathsToReview`, a required `ConfidenceScore` + `ConfidenceJustification`, and `BlockedOnUser`; Markdown extras including diff blocks, mermaid, and a ` ````carousel ` block. — [x1xhlol/system-prompts-and-models-of-ai-tools `Google/Antigravity/planning-mode.txt` @162db92, 2026-10-12](https://github.com/x1xhlol/system-prompts-and-models-of-ai-tools/blob/162db92/Google/Antigravity/planning-mode.txt)
+
+### Inferences
+- (Inference) Three independent agents (Claude Code, Codex, Gemini CLI) settled on nearly the same question shape: up to 3–4 questions, 2–4 options, a short header (12–16 characters), a free-text escape added by the client, and the recommended option first with a "(Recommended)" suffix (Claude Code and Codex). seokit's "max 3 options + recommendation" rule is in line with that shared shape.
+- (Inference) Codex's split of unknowns is directly usable as a skill rule: facts the agent can discover must not be asked; only preferences/tradeoffs go to the human, each with a recommended default that is recorded as an assumption if unanswered. This matches mattpocock's "Finding facts is your job, never the user's".
+- (Inference) Codex's plan shape (3–5 short sections, at most 3 file paths named, an explicit Assumptions section) is the only published length/structure guidance found for agent plans; it is a reasonable starting template for a seokit plan summary. This is an analogy, not evidence that the shape improves understanding.
+- (Inference) If the unofficial Antigravity prompt is accurate, its `walkthrough.md` (what changed / what was tested / results, with screenshots) and its "User Review Required" block are the same two ideas seokit handles with HANDOFF.md and decision records. Because the source is unverified, this should not be cited as a product fact.
+
+### Gaps
+- **Could not verify (official docs host blocked; WebSearch budget exhausted):** Cursor (plan mode, Ask mode, parallel agents / best-of-N, Bugbot); Devin (confidence signals, Devin Wiki / DeepWiki, Ask Devin); Windsurf; Google Jules; Antigravity official docs (artifact commenting, browser recordings); OpenAI Codex cloud best-of-N (nothing found in the open-source repository); Kiro current docs; v0, Lovable, Bolt, Figma Make; Replit Agent; Traycer; Conductor. None of these is described in these notes beyond the unofficial Antigravity bullet. To verify, allow `cursor.com`, `antigravity.google`, `developers.openai.com`, `kiro.dev`, `docs.devin.ai` (and the vendors' doc hosts for the UI builders) in the session's network settings.
+- A leaked Kiro spec prompt exists in the same third-party repository (approval gates through `userInput` reasons such as `spec-requirements-review`); it belongs to the phase-gate topic excluded from this research and was not analysed.
+- Copilot coverage is section-level only; Copilot coding agent / Spaces / PR summaries were seen only as snippets and are not described here as verified.
+- The Codex and Gemini CLI tools were read from source and docs in the repositories; their behaviour was not run.
+
+## 12. Which mechanisms fit a dependency-free Claude Code plugin, and at what cost? (summary table)
+
+### Takeaway
+Most of the useful mechanisms are prompt-level patterns or built-in tools that a plugin can adopt with only Markdown and small Node scripts; the expensive ones are the parallel-variant machinery, mods, and anything that depends on artifacts or a specific surface.
+
+### Cited Findings
+- Every row of the table below rests on the cited findings in sections 1–11; the "Source section" column points to them. The table adds no new facts. The official feature pages behind the rows are: [Tools reference](https://code.claude.com/docs/en/tools-reference), [Hooks](https://code.claude.com/docs/en/hooks), [Skills](https://code.claude.com/docs/en/skills), [Subagents](https://code.claude.com/docs/en/sub-agents), [Output styles](https://code.claude.com/docs/en/output-styles), [Artifacts](https://code.claude.com/docs/en/artifacts), [Workflows](https://code.claude.com/docs/en/workflows), [Worktrees](https://code.claude.com/docs/en/worktrees), [Checkpointing](https://code.claude.com/docs/en/checkpointing), [Mods](https://code.claude.com/docs/en/plugins/mods/overview), [Plugin evals](https://code.claude.com/docs/en/plugin-evals).
+
+### Inferences
+The effort ratings and "main limitation" wording are my assessment for a plugin that must stay dependency-free (Markdown skills, one SessionStart hook, Node scripts without packages). They are inferences, not sourced ratings.
+
+| Mechanism | Job | Effort to adopt | Main limitation | Source section |
+|---|---|---|---|---|
+| `AskUserQuestion` with recommended option first, outcome + reversal cost in `description` | 1 | Low | 2–4 options, 12-char header, no default field; not callable from subagents/forked skills; Claude skips it unless the skill demands it (v2.1.154) | 1 |
+| AskUserQuestion option `preview` (Markdown mockup per option) | 1 | Low–Medium | CLI schema undocumented; confirmed only in terminal and VS Code | 1 |
+| "Open question first, options second" + capture the user's own sentence (superpowers) | 1 | Low | Slower; relies on the model following the instruction | 10 |
+| Batched questions, each with a recommended answer; "yes" accepts (grilling) | 1 | Low | Many questions at once can overload; plain text, no dialog | 10 |
+| Facts vs. preferences split; unanswered → recommended default recorded as assumption (Codex plan template) | 1 | Low | Borrowed from another agent's prompt; no outcome data | 11 |
+| Parallel architect subagents → comparison → recommendation → ask (feature-dev) | 1 | Medium | Token cost multiplies; options are descriptions, not running software | 3 |
+| UI variants on one route behind `?variant=` + floating switcher (mattpocock prototype) | 1 | Medium | Framework-specific throwaway code; must be removed/hidden before the demo | 3 |
+| Logic prototype as one self-contained HTML file (state machine with domain labels) | 1, 2 | Medium | Only suits logic that reduces to a pure reducer | 3 |
+| Worktree-isolated subagents / `/subtask` forks for N variants | 1 | High | Dependency install and dev server per worktree; token cost; no built-in gallery or picker | 3 |
+| Dynamic workflow (`workflows/` in plugin) to generate candidates | 1 | High | No mid-run user input; not available to subagents; must be enabled on Pro | 3 |
+| `/rewind` checkpoints to try alternatives | 1 | Low | Sequential only (never side by side); Bash and subagent edits not restored | 3 |
+| Static local HTML comparison page with "copy choice as prompt" (playground pattern) | 1, 2 | Low–Medium | Return path is manual copy-paste; needs a browser on the same machine | 4 |
+| Dependency-free local Node server with click log (superpowers visual companion) | 1 | Medium | A background process to start/stop; local machine only; 2–4 options per screen | 4 |
+| Claude Code artifact (comparison page, Design canvas, Whiteboard) with comments back to session | 1, 2 | Low (when available) | Needs paid plan + claude.ai login + Anthropic API; off in SDK/`-p`; strict CSP; cannot be assumed by a plugin | 4 |
+| Desktop preview via `.claude/launch.json` (multiple configurations) | 1 | Low | Desktop app only | 3, 4 |
+| Mod (custom pane / question decoration) | 1, 2 | High | JS module, not sandboxed; no drawing in `-p`; not in every cloud session; newer than v2.1.287 | 4 |
+| Plan mode + `plansDirectory` + Ctrl+G edit / VS Code inline comments | 2 | Low | One plan, approve/reject only; inline comments confirmed for VS Code only | 2 |
+| `ExitPlanMode` / PermissionRequest hook to check or reroute the plan | 2 | Medium | Only fires when plan mode is used; Plannotator-style UI needs a binary | 2, 8 |
+| Explanatory-style "Insight" blocks via existing SessionStart hook or plugin output style | 2 | Low | Longer replies; instructions not guarantees; no effect data; does not reach subagents | 5 |
+| Learning-style "human writes the key 5–10 lines" hand-off | 2 | Low | Slows a 1–5 day demo; designed for code, not for plans | 5 |
+| Fresh-context cold reader subagent (restate "what I would build" + questions + ready/not ready) | 2 | Low | Tests the document, not the human's understanding; still loads CLAUDE.md unless `omitClaudeMd` | 7 |
+| Reader testing with 5–10 pre-written reader questions (doc-coauthoring) | 2 | Low–Medium | One subagent call per question; question quality depends on the author | 7 |
+| 200–300 word play-back + "what did I get wrong or leave out?" | 2 | Low | Human may approve without reading | 10 |
+| Re-pitch in Simplified Technical English with the project glossary (`wait-what`) | 2 | Low | Needs a maintained glossary | 10 |
+| Block-by-block walkthrough with four-way check (understood / need more / disagree / stop) | 2 | Low–Medium | Takes the human's time; BMAD's version needs `uv`, Charrette's is prompt-only | 1, 10 |
+| Human-is-questioned check, answers graded solid/vague/wrong/inherited (`whiteboard-defense`) | 2 | Medium | Highest burden on the human; no outcome data | 10 |
+| One "you should know" item from a side agent (built-in mod, or imitated in a skill) | 2 | Low (built-in, opt-in) / Medium (imitation) | Built-in is off by default and its note is hidden from the main agent | 6 |
+| `/btw` side question, `/diff` per-turn panel, `/recap` | 2 | Low (nothing to build) | Explain code/conversation, not plan documents; surface-dependent | 6 |
+| Cross-document consistency report (Spec Kit `/analyze`, OpenSpec `/opsx:verify` style) as a Node script | 2 | Medium | Finds gaps for the agent; does not itself build human understanding | 10 |
+| Fixed reading order + two-minute checklist for the human reviewer (OpenSpec) | 2 | Low | A convention only; nothing enforces it | 10 |
+| Stop / PostToolUse command hook that checks a decision record's required fields | 1, 2 | Medium | Checks form, not truth; Stop blocks capped at 8 consecutive continuations | 8 |
+| Prompt-type Stop hook ("was a customer-visible decision made without asking?") | 1 | Medium | Extra model call per stop; reliability unknown | 8 |
+| `claude plugin eval` cases (tool-called AskUserQuestion; regex on decision record) | 1, 2 | Medium | Needs v2.1.269+; simulating the human's answer not confirmed | 9 |
+
+- (Inference) Lowest-effort additions that fit seokit's current shape: (1) express the existing decision rule through AskUserQuestion fields with the recommended option first; (2) add the "user's own sentence before options" step; (3) give the cold reader the three-part output (what I would build / questions / ready or not); (4) add a 200–300 word play-back or a block walkthrough keyed to rule IDs before sign-off.
+
+### Gaps
+- Effort ratings are not validated by building anything; no prototype was made in this research.
+- No source was found that compares these mechanisms against each other on choice quality or comprehension. Selection between them rests on fit and cost, not on measured effect.
+- All gaps listed in sections 1–11 apply, most importantly: closed-product features (Cursor, Devin, Windsurf, Antigravity, Kiro, Jules, Codex cloud, v0/Lovable/Bolt/Figma Make, Replit, Traycer, Conductor) were not verifiable from this session.
