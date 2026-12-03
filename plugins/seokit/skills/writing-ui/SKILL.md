@@ -10,6 +10,11 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 **화면을 고치기 전에 규약을 먼저 읽는다.** 과제에 디자인 문서(`design/DESIGN.md` 등)나 토큰 파일이 있으면 그것을 따른다. 없고 사내 시스템(ERP·OMS·백오피스)이면 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-defaults.md` 의 기본값과 `${CLAUDE_PLUGIN_ROOT}/templates/internal-ui/tokens.css` 를 쓴다.
 
+**고칠 방법이 여럿이면 싼 것부터 고른다.** 더하는 것은 마지막이다. (출처: jakub)
+1. 지운다 — `writing-code` 의 "지울 수 있으면 먼저 지운다"와 같다. 화면에서는 공간이 이미 나누는 구분선, 자주 쓰는 동작의 애니메이션, 기본 요소가 이미 주는 ARIA.
+2. 있는 것을 쓴다 — 과제의 토큰·간격 단계·`ds/` 래퍼가 먼저, 같은 역할의 래퍼가 없으면 플랫폼 기본 요소(`<button>`·`<select>`·`<dialog>`, 브라우저 포커스 링). 같은 일을 하는 컴포넌트를 직접 짓지 않고, 새 값이나 임의 값(`w-[343px]`)을 만들지 않는다.
+3. 그래도 안 되면 값을 고치고, 마지막에 새 토큰·래퍼·미디어 쿼리를 더한다. 앞 단계로 고칠 수 있던 것을 더했다면 리뷰에서 지적하고, 고친 모습은 삭제다.
+
 ## 로딩 표시
 
 - **텍스트만으로 로딩을 표시하지 않는다.** 콘텐츠 영역은 스켈레톤, 작은 영역·짧은 작업은 스피너를 쓴다. `"Loading…"` 같은 문구는 시각 표시 옆에 붙이는 보조이지 대신이 아니다.
@@ -55,4 +60,4 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 ---
 
-"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. "(출처: jakub)" 표시 규칙은 [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (commit 672ae44, MIT License)의 better-interface 무조건 막는 항목에서 사내 시스템에 자주 걸리는 것을 골라 한국어로 다시 썼다. 텍스트만으로 로딩 표시 금지, 이전 데이터 유지, 상태 간 같은 자리, 확인 절차는 seokit 규칙이다.
+"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. "(출처: jakub)" 표시 규칙은 [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (commit 672ae44, MIT License)의 better-interface 에서 골라 한국어로 다시 썼다. 시연 전 목록은 무조건 막는 항목 가운데 사내 시스템에 자주 걸리는 것, 고치는 순서는 "싼 수정 먼저" 사다리다. 텍스트만으로 로딩 표시 금지, 이전 데이터 유지, 상태 간 같은 자리, 확인 절차는 seokit 규칙이다.
