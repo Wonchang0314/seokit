@@ -13,7 +13,7 @@
 - 한 작업에서 사용자에게 올리는 질문은 다섯 개 안팎.
 
 ## 만들기
-- 스펙의 규칙 ID 마다 테스트를 먼저 쓰고, 예상한 이유로 실패하는 걸 본 뒤 구현한다. 테스트 이름에 규칙 ID. (테스트 쓰는 법: writing-tests, 코드 쓰는 법: writing-code)
+- 스펙의 규칙 ID 마다 테스트를 먼저 쓰고, 예상한 이유로 실패하는 걸 본 뒤 구현한다. 테스트 이름에 규칙 ID. (테스트 쓰는 법: writing-tests, 코드 쓰는 법: writing-code, 로딩·레이아웃 밀림: writing-ui)
 
 ## 끝
 - 프로젝트의 typecheck · lint · test 를 돌려 통과해야 끝이다. 모듈을 끝낼 때는 spec.mjs tests 까지.
