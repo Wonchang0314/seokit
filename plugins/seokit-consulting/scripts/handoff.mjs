@@ -57,6 +57,7 @@ export function template(title, date) {
   return `# 이어받기 — ${title}
 
 갱신: ${date} · (세션 이름)
+나침반: FRAME.md v1 — (고객 문제 한 줄. FRAME 이 없으면 "없음")
 
 ## 진행 중
 <!-- 한 줄에 작업 하나: 무엇 — 계획 파일 — 단계(설계|구현|확인) — 맡은 세션 -->

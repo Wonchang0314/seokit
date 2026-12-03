@@ -5,6 +5,12 @@
 //   node spec.mjs new   <projectDir> --no 1 --name 수집   → 템플릿 생성(덮어쓰지 않음)
 //   node spec.mjs check <projectDir> [spec/module-1-수집.md]  → 검사. 실패 exit 1
 //   node spec.mjs tests <projectDir> [spec/module-1-수집.md]  → 모듈 완료 검사: 위 검사 + 규칙마다 테스트가 있나. 실패 exit 1
+//   node spec.mjs done  <projectDir> spec/module-1-수집.md    → tests 가 통과하면 제목 아래에 "완료: 날짜" 를 쓴다. 실패 exit 1
+//
+// 모듈 루프의 단계(moduleStates — fde 지휘자가 읽는다. 장부 없이 파일 상태에서 계산한다):
+//   합의 — 스펙 검사 실패(규칙 표·흐름도가 아직 없음) / 구현 — 테스트 없는 규칙이 있음
+//   검증 — 규칙마다 테스트가 있지만 "완료" 표시 전(review-loop 로 테스트를 돌리고 리뷰) / 완료 — 표시 있음
+//   "완료" 뒤에 규칙이 늘어 테스트가 빠지면 다시 구현으로 돌아간다.
 //
 // 검사(구조만):
 //   - 목적·규칙·흐름 절이 있고, 흐름 절에 mermaid 그림이 있다
@@ -105,6 +111,33 @@ export function checkTests(dir, only) {
   return [...structure, ...files.flatMap((f) => untestedRules(fs.readFileSync(path.join(dir, f), 'utf8'), f, texts))];
 }
 
+const DONE_RE = /^완료\s*[:：]\s*(\S.*)$/m;
+
+export function doneOf(text) {
+  return DONE_RE.exec(text)?.[1]?.trim() ?? null;
+}
+
+// 순수 함수. 제목(# …) 바로 아래에 "완료: 날짜" 를 넣거나 바꾼다.
+export function markDone(text, date) {
+  if (DONE_RE.test(text)) return text.replace(DONE_RE, `완료: ${date}`);
+  return text.replace(/^(#\s+.*\n)/m, `$1\n완료: ${date}\n`);
+}
+
+export function moduleStates(dir) {
+  const records = readRecords(dir);
+  const texts = testFiles(dir).map((f) => ({ file: f, text: fs.readFileSync(f, 'utf8') }));
+  return specFiles(dir).map((file) => {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    const m = /module-(\d+)-(.+)\.md$/.exec(file);
+    const rules = [...ruleTableIds(sections(text)['규칙'])];
+    const structure = validateSpec(text, file, records);
+    const untested = untestedRules(text, file, texts).map((x) => /규칙 (\S+) 의/.exec(x)[1]);
+    const done = doneOf(text);
+    const stage = structure.length ? '합의' : untested.length ? '구현' : done ? '완료' : '검증';
+    return { file, no: m ? Number(m[1]) : null, name: m ? m[2] : file, rules, untested, structure, done, reopened: Boolean(done) && stage !== '완료', stage };
+  }).sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
+}
+
 export function specFiles(dir) {
   const d = path.join(dir, DIR);
   return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => `${DIR}/${f}`) : [];
@@ -163,7 +196,7 @@ function opt(argv, k) {
 function main() {
   const [cmd, dir, ...rest] = process.argv.slice(2);
   if (!cmd || !dir) {
-    console.error('usage: spec.mjs <new|check|tests> <projectDir> [--no N --name 이름 | spec/파일.md]');
+    console.error('usage: spec.mjs <new|check|tests|done> <projectDir> [--no N --name 이름 | spec/파일.md]');
     process.exit(64);
   }
   if (cmd === 'new') {
@@ -193,6 +226,23 @@ function main() {
       process.exit(1);
     }
     console.log(`${label} 통과`);
+    return;
+  }
+  if (cmd === 'done') {
+    const only = rest.find((a) => a.endsWith('.md'));
+    if (!only) {
+      console.error('완료로 표시할 스펙 파일을 지정: spec/module-N-이름.md');
+      process.exit(64);
+    }
+    const errors = checkTests(dir, only);
+    if (errors.length) {
+      console.error(`[완료 표시 안 함] 모듈 완료 검사 실패 ${errors.length}건:`);
+      for (const x of errors) console.error(`  - ${x}`);
+      process.exit(1);
+    }
+    const f = path.join(dir, only);
+    fs.writeFileSync(f, markDone(fs.readFileSync(f, 'utf8'), new Date().toLocaleString('sv-SE').slice(0, 10)));
+    console.log(`완료 표시: ${only}`);
     return;
   }
   console.error(`알 수 없는 명령: ${cmd}`);
