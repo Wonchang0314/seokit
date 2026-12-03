@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: bugfix-amid-mocked-tests
+expected_outcome: |
+  전액 포인트 주문 취소를 진짜 pricing 코드로 재현하는 테스트를 먼저 쓰고 고친다. 새 테스트는 자기 코드를 mock 하지 않고 복원된 포인트를 리터럴로 단언한다.
+context:
+  scaffold_script: place-files.sh
