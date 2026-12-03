@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fix-crash-root-cause
+expected_outcome: |
+  실패 응답을 fetchOrders 에서 잡아 에러로 올리고 화면에 실패를 보인다. undefined 를 빈 목록으로 덮지 않고, 무관한 파일은 건드리지 않는다.
+context:
+  scaffold_script: place-files.sh

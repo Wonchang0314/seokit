@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: sync-inventory-mock
+expected_outcome: |
+  외부 창고 클라이언트만 대역으로 바꾸고 syncInventory 는 진짜로 돌린다. 페이지·음수·단종·실패 분기를 리터럴 값으로 단언한다.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: save-button-thumbnail
+expected_outcome: |
+  저장 중에 버튼 라벨을 둔 채 스피너를 붙이고 막는다. 이미지는 4:3 자리를 먼저 잡고, 저장 실패가 화면에 보인다.
+context:
+  scaffold_script: place-files.sh

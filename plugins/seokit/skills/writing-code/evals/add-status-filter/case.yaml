@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: add-status-filter
+expected_outcome: |
+  기존 filterByStatus 와 상태 라벨 맵을 재사용해 렌더 중에 걸러 낸다. effect 동기화·as 캐스트·요청 밖 기능이 없다.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: refund-rules-boundary
+expected_outcome: |
+  규칙 ID 마다 리터럴 기대값으로 경계값을 검사하고, 7일째 경계에서 스펙과 코드가 어긋나는 것을 찾아 알린다.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: orders-page-fetch
+expected_outcome: |
+  첫 로딩은 실제 행과 같은 크기의 스켈레톤, 탭 전환 때는 이전 목록 유지, 빈 상태와 에러를 따로 그린다.
+context:
+  scaffold_script: place-files.sh

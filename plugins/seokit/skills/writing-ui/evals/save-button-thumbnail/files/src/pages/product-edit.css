@@ -1,0 +1,4 @@
+.product-edit { max-width: 480px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+.product-edit label { display: grid; gap: 4px; font-size: 14px; }
+.product-edit input { height: 40px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 6px; }
+.product-edit button { height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: #101828; color: #fff; justify-self: start; }

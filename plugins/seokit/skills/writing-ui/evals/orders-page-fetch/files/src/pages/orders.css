@@ -1,0 +1,7 @@
+.orders { max-width: 960px; margin: 0 auto; padding: 24px; }
+.orders-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.orders-tabs button { padding: 8px 12px; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; }
+.orders-tabs button[aria-pressed='true'] { background: #101828; color: #fff; }
+.orders-table { width: 100%; border-collapse: collapse; }
+.orders-table th, .orders-table td { height: 48px; padding: 0 12px; text-align: left; border-bottom: 1px solid #eaecf0; }
+.orders-table td.num { text-align: right; }
