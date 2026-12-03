@@ -1,4 +1,4 @@
-# seokit-fde
+# seokit-consulting
 
 FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그렇게 정했나 · 지금 무엇이 진행 중인가"** 를 각각 한 곳에만 적게 만드는 플러그인.
 
@@ -6,7 +6,8 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 
 ```
 /plugin marketplace add Wonchang0314/seokit
-/plugin install seokit-fde@frontend-development-plugin
+/plugin install seokit-consulting@seokit
+/plugin install seokit-dev@seokit        # 구현(tdd·review-loop)에 쓴다
 ```
 
 스크립트는 Node 18+ 만 쓴다(의존성 없음). 슬라이드 넘침 검사(`pitch-fit.mjs`)는 Chrome·Edge·Chromium 중 하나가 필요하다(`CHROME_PATH` 로 지정 가능).
@@ -75,10 +76,12 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 ## 테스트
 
 ```bash
-node --test 'plugins/seokit-fde/scripts/*.test.mjs'
+node --test 'plugins/seokit-consulting/scripts/*.test.mjs'
 ```
 
 ## 바뀐 것 (2026-12)
+
+- 플러그인 이름을 `seokit-fde` 에서 `seokit-consulting` 으로 바꿨다(마켓플레이스도 `frontend-development-plugin` → `seokit`). 스킬 이름(`fde-*`)은 그대로다. 코드 스킬은 두지 않고 `seokit-dev` 의 `tdd`·`review-loop` 를 쓰며, 모듈 스펙이 그 명세다. 모듈 완료 전 `spec.mjs tests` 로 규칙마다 테스트가 있는지 본다.
 
 - `fde-report` 를 더했다. AIDP 교육 「보고자료 작성」의 기준(목적·독자 · 논리 · 근거 과장 · 독자 이해 · 대안·조건 · 다음 행동, 컨텍스트 싱크에 따른 두괄식·미괄식·혼합형)을 `references/report-standard.md` 한 곳에 두고, 설명자 없이 읽는 1쪽 메모와 되말하기 루프를 맡는다. fde-pitch 에 합치지 않은 이유: pitch 는 설명자가 있는 5초 슬라이드라 읽는 자료와 원칙이 반대이고, 순서가 고정이라 구조를 고를 수 없다. pitch 는 같은 기준 파일을 읽고, 제목 확인을 맥락 없는 독자에게 맡긴다.
 

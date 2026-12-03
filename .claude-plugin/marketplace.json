@@ -1,32 +1,32 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "frontend-development-plugin",
-  "description": "Wonchang's frontend development harness for Claude Code — a single plugin bundling a TDD + docs-alignment workflow and API scaffolding.",
+  "name": "seokit",
+  "description": "Wonchang's Claude Code plugins — seokit-dev for development (TDD, review loop, docs alignment) and seokit-consulting for FDE/consulting work (briefs, module specs, decision records, handoff, memos, pitch).",
   "owner": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"
   },
   "plugins": [
     {
-      "name": "seokit-frontend",
-      "description": "TDD workflow with hooks that keep code and docs aligned, plus the api-scaffold agent for openapi-typescript + TanStack Query projects.",
+      "name": "seokit-dev",
+      "description": "TDD and a size-aware review loop, with hooks that keep code and docs aligned.",
       "author": {
         "name": "Wonchang Seok",
         "email": "developerseok@gmail.com"
       },
       "category": "development",
-      "source": "./",
+      "source": "./plugins/seokit-dev",
       "homepage": "https://github.com/Wonchang0314/seokit"
     },
     {
-      "name": "seokit-fde",
-      "description": "FDE practice workflow — beginner brief, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board, one-page decision memos with a cold-read feedback loop, and PT.",
+      "name": "seokit-consulting",
+      "description": "FDE/consulting workflow — beginner brief, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board, one-page decision memos with a cold-read feedback loop, and PT.",
       "author": {
         "name": "Wonchang Seok",
         "email": "developerseok@gmail.com"
       },
       "category": "productivity",
-      "source": "./plugins/seokit-fde",
+      "source": "./plugins/seokit-consulting",
       "homepage": "https://github.com/Wonchang0314/seokit"
     }
   ]

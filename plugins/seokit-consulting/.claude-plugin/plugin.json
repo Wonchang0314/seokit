@@ -1,0 +1,9 @@
+{
+  "name": "seokit-consulting",
+  "description": "Wonchang's FDE/consulting workflow — plain-language bullet summaries of any source, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board for parallel sessions, one-page decision memos revised through cold reads by a context-free reader, and one fixed 5-second slide frame for every presentation.",
+  "author": {
+    "name": "Wonchang Seok",
+    "email": "developerseok@gmail.com"
+  },
+  "homepage": "https://github.com/Wonchang0314/seokit"
+}

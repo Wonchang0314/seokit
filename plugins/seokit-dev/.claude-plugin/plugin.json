@@ -1,0 +1,9 @@
+{
+  "name": "seokit-dev",
+  "description": "Wonchang's development harness — TDD and a size-aware review loop, with hooks that keep code and docs aligned and keep design questions free of recommendation labels.",
+  "author": {
+    "name": "Wonchang Seok",
+    "email": "developerseok@gmail.com"
+  },
+  "homepage": "https://github.com/Wonchang0314/seokit"
+}
