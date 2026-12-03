@@ -4,12 +4,16 @@
 //
 //   node spec.mjs new   <projectDir> --no 1 --name 수집   → 템플릿 생성(덮어쓰지 않음)
 //   node spec.mjs check <projectDir> [spec/module-1-수집.md]  → 검사. 실패 exit 1
+//   node spec.mjs tests <projectDir> [spec/module-1-수집.md]  → 모듈 완료 검사: 위 검사 + 규칙마다 테스트가 있나. 실패 exit 1
 //
 // 검사(구조만):
 //   - 목적·규칙·흐름 절이 있고, 흐름 절에 mermaid 그림이 있다
 //   - 규칙 표의 규칙 ID(M1-2 모양)는 모두 흐름도에 나온다 → 그림이 규칙보다 낡으면 바로 드러난다
 //   - 흐름도에 나오는 규칙 ID 는 규칙 표에 있다 → 지운 규칙이 그림에 남지 않는다
 //   - 스펙이 가리키는 결정(D0001)은 있고, 대체된 결정이 아니다
+// tests(모듈을 "완료"라고 하기 전에만. 설계 중에는 테스트가 없는 게 정상이라 check 에 넣지 않는다):
+//   - 규칙 표의 규칙 ID 마다, 그 ID 를 담은 테스트 파일이 하나 이상 있다
+//     → 테스트가 모두 통과해도 규칙 하나를 아예 안 만든 경우를 잡는다. 테스트 실행 자체는 review-loop 가 한다.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,6 +69,40 @@ export function validateSpec(text, file, records = []) {
     }
   }
   return e;
+}
+
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.fde', 'spec', 'decisions', 'report', 'pitch']);
+
+// 과제 폴더 아래의 테스트 파일(*.test.* · *.spec.*, 또는 tests/ · __tests__/ 아래의 js·ts 파일)
+export function testFiles(dir) {
+  const out = [];
+  const walk = (d, inTests) => {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      if (ent.isDirectory()) {
+        if (!SKIP_DIRS.has(ent.name)) walk(path.join(d, ent.name), inTests || ent.name === 'tests' || ent.name === '__tests__');
+      } else if (TEST_FILE.test(ent.name) || (inTests && /\.[cm]?[jt]sx?$/.test(ent.name))) {
+        out.push(path.join(d, ent.name));
+      }
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir, false);
+  return out.sort();
+}
+
+// 순수 함수. testTexts: [{ file, text }]
+export function untestedRules(text, file, testTexts) {
+  const rules = ruleTableIds(sections(text)['규칙']);
+  const found = new Set();
+  for (const t of testTexts) for (const r of ids(t.text, RULE_ID)) found.add(r);
+  return [...rules].filter((r) => !found.has(r)).map((r) => `${file} 규칙 ${r} 의 테스트가 없음 — 테스트 이름에 ${r} 를 넣을 것`);
+}
+
+export function checkTests(dir, only) {
+  const files = only ? [only] : specFiles(dir);
+  const structure = checkSpecs(dir, only);
+  const texts = testFiles(dir).map((f) => ({ file: f, text: fs.readFileSync(f, 'utf8') }));
+  return [...structure, ...files.flatMap((f) => untestedRules(fs.readFileSync(path.join(dir, f), 'utf8'), f, texts))];
 }
 
 export function specFiles(dir) {
@@ -125,7 +163,7 @@ function opt(argv, k) {
 function main() {
   const [cmd, dir, ...rest] = process.argv.slice(2);
   if (!cmd || !dir) {
-    console.error('usage: spec.mjs <new|check> <projectDir> [--no N --name 이름 | spec/파일.md]');
+    console.error('usage: spec.mjs <new|check|tests> <projectDir> [--no N --name 이름 | spec/파일.md]');
     process.exit(64);
   }
   if (cmd === 'new') {
@@ -145,14 +183,16 @@ function main() {
     console.log(file);
     return;
   }
-  if (cmd === 'check') {
-    const errors = checkSpecs(dir, rest.find((a) => a.endsWith('.md')));
+  if (cmd === 'check' || cmd === 'tests') {
+    const only = rest.find((a) => a.endsWith('.md'));
+    const errors = cmd === 'check' ? checkSpecs(dir, only) : checkTests(dir, only);
+    const label = cmd === 'check' ? '스펙 검사' : '모듈 완료 검사';
     if (errors.length) {
-      console.error(`[스펙 검사 실패] ${errors.length}건:`);
+      console.error(`[${label} 실패] ${errors.length}건:`);
       for (const x of errors) console.error(`  - ${x}`);
       process.exit(1);
     }
-    console.log('스펙 검사 통과');
+    console.log(`${label} 통과`);
     return;
   }
   console.error(`알 수 없는 명령: ${cmd}`);

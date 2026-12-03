@@ -26,7 +26,8 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 ```
 자료를 받음   /fde-brief  ("요약 정리해줘")
 모듈마다      /fde-spec ⇄ /fde-decision      (정하면 바로 기록, 기록하면 스펙을 맞춤)
-구현          tdd · review-loop 등 일반 스킬
+구현          seokit-dev 의 tdd · review-loop (모듈 스펙이 명세, 규칙 ID 가 게이트)
+모듈 완료     spec.mjs tests  (규칙마다 테스트가 있나)
 수시로        /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
 보고할 때     /fde-report                     (1쪽 메모 → 맥락 없는 독자의 되말하기 → 한 가지씩 고침)
 발표할 때     /fde-pitch                      (메모가 있으면 그 결론·근거가 장 제목의 재료)
@@ -62,7 +63,7 @@ FDE 실습 과제를 진행하면서 **"지금 어떻게 동작하나 · 왜 그
 | 파일 | 역할 |
 |---|---|
 | `decisions.mjs` | 결정 기록 `new` · `check` · `build`(→ `.fde/decisions.json`) · `loadDecisions` |
-| `spec.mjs` | 모듈 스펙 `new` · `check`(규칙 ↔ 흐름도 · 결정 참조) |
+| `spec.mjs` | 모듈 스펙 `new` · `check`(규칙 ↔ 흐름도 · 결정 참조) · `tests`(모듈 완료 전: check + 규칙마다 테스트가 있나) |
 | `handoff.mjs` | 게시판 `init` · `check`(길이 · 인용 · 경로 · 결정 참조) · `session`(일회용 넘김 경로) |
 | `pitch.mjs` | 슬라이드 `init`(빈 틀) · 검증 → `pitch/index.html` · `check` |
 | `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |

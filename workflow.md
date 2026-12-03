@@ -13,6 +13,8 @@
 
 기능의 분기를 mermaid 로 그리고, 분기마다 게이트 ID(G1, G2 …)를 붙인 뒤 표로 테스트와 짝짓는다.
 
+FDE 과제처럼 `seokit-consulting` 의 모듈 스펙(`spec/module-N-<이름>.md`)이 있으면 그것이 명세다. 규칙 ID(M1-2 …)가 게이트 ID 이고, 규칙 표 + 흐름도가 같은 역할을 하므로 게이트를 따로 쓰지 않는다. 테스트 이름에 규칙 ID 를 넣는다.
+
 ````markdown
 ```mermaid
 flowchart TD

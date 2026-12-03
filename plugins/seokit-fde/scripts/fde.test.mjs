@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseDecisionMd, validateRecords, toDecisionsJson, loadDecisions, template as decisionTemplate } from './decisions.mjs';
-import { validateSpec, template as specTemplate } from './spec.mjs';
+import { validateSpec, untestedRules, checkTests, template as specTemplate } from './spec.mjs';
 import { validateHandoff, template as handoffTemplate, MAX_LINES } from './handoff.mjs';
 
 // ---------- 결정 기록 (decisions/*.md) ----------
@@ -133,6 +133,24 @@ test('스펙: 그림에 없는 규칙, 표에 없는 그림 분기, 그림 없�
 
 test('스펙: 템플릿은 그대로 검사를 통과하는 모양이다', () => {
   assert.deepEqual(validateSpec(specTemplate(3, '발주'), 'spec/module-3-발주.md'), []);
+});
+
+test('모듈 완료: 규칙 ID 를 담은 테스트가 없는 규칙만 실패로 잡는다 (다른 모듈·본문 언급은 세지 않음)', () => {
+  const tests = [{ file: 'app/src/m1.test.ts', text: "test('M1-1 바꿀 수 없는 행은 보류', () => {})" }];
+  assert.deepEqual(untestedRules(spec(), 'spec/m1.md', tests), ['spec/m1.md 규칙 M1-2 의 테스트가 없음 — 테스트 이름에 M1-2 를 넣을 것']);
+  tests.push({ file: 'tests/m1.mjs', text: '// M1-2 같은 주문은 건너뜀' });
+  assert.deepEqual(untestedRules(spec(), 'spec/m1.md', tests), []);
+});
+
+test('모듈 완료: 과제 폴더에서 *.test.* 와 tests/ 아래 파일을 찾고, node_modules 는 보지 않는다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fde-tests-'));
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
+  put('spec/module-1-수집.md', spec());
+  put('app/src/collect.test.ts', "it('M1-1', () => {})");
+  put('node_modules/x/m.test.js', "it('M1-2', () => {})");
+  assert.match(checkTests(dir).join('\n'), /M1-2 의 테스트가 없음/);
+  put('tests/invariants.mjs', '// M1-2');
+  assert.deepEqual(checkTests(dir), []);
 });
 
 // ---------- HANDOFF ----------
