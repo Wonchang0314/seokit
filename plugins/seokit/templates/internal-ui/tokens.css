@@ -1,0 +1,121 @@
+/*
+ * 사내 시스템(ERP·OMS·백오피스) 토큰 템플릿. 근거와 규칙: references/internal-ui-defaults.md
+ * 과제의 src/ds/tokens.css 로 복사해 쓴다. 고객 값으로 바꾸는 곳은 "고객:" 주석이 붙은 줄뿐이다.
+ * 값을 바꾼 뒤에는 대비를 다시 잰다(seokit: node --test scripts/ui-tokens.test.mjs 가 이 원본을 잰다).
+ *
+ * 1층 원시값(--p-*)  : 이 파일 밖에서 쓰지 않는다.
+ * 2층 역할(--color-*): 화면과 컴포넌트는 이것만 쓴다.
+ * Tailwind v4 기준. 기본 팔레트·모서리·그림자를 initial 로 지워 bg-blue-500, rounded-xl, shadow-lg 가 아예 생기지 않게 한다.
+ * Tailwind 를 쓰지 않으면 @import 와 @theme 의 initial 줄을 빼고 나머지를 :root 에 둔다.
+ */
+@import 'tailwindcss';
+
+:root {
+  /* 무채색 램프. 고객: 브랜드 쪽으로 아주 조금 기울여도 된다(바꾸면 대비를 다시 잰다) */
+  --p-n0: #ffffff;
+  --p-n50: #f6f6f6;
+  --p-n100: #efefef;
+  --p-n200: #e8e8e8;
+  --p-n300: #e0e0e0;
+  --p-n500: #8a8a8a;
+  --p-n600: #656565;
+  --p-n700: #555555;
+  --p-n800: #383838;
+  --p-n900: #1d1d1d;
+  /* 브랜드. 고객: 로고 실측값. 셸에서만 쓴다 */
+  --p-brand: #1d1d1d;
+  /* 예외색 두 개. 차단(빨강)과 보류(호박) */
+  --p-red-50: #fdeeec;
+  --p-red-600: #b42318;
+  --p-red-700: #912018;
+  --p-amber-50: #fdf3dc;
+  --p-amber-700: #855300;
+}
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* 표면과 선 */
+  --color-canvas: var(--p-n50); /* 화면 바탕 */
+  --color-surface: var(--p-n0); /* 표, 카드, 입력 */
+  --color-sunken: var(--p-n100); /* 표 머리, 읽기 전용 칸 */
+  --color-selected: var(--p-n200); /* 선택한 행 */
+  --color-line: var(--p-n300); /* 구분선 */
+  --color-line-strong: var(--p-n500); /* 입력 테두리. 흰 바탕 3:1 이상 */
+
+  /* 글자 */
+  --color-ink: var(--p-n900); /* 본문 */
+  --color-ink-soft: var(--p-n700); /* 보조 */
+  --color-ink-faint: var(--p-n600); /* 도움말. 바탕 4단 모두에서 4.5:1 이상 */
+  --color-on-action: var(--p-n0);
+
+  /* 동작: 무채색. 브랜드색을 쓰지 않는다 */
+  --color-action: var(--p-n900);
+  --color-action-hover: var(--p-n800);
+  --color-focus: var(--p-n900);
+
+  /* 브랜드는 셸(로고, 현재 메뉴 표시)에서만. 차단은 콘텐츠에서만. 값이 같아도 역할은 나눈다 */
+  --color-brand: var(--p-brand);
+  --color-blocked: var(--p-red-600); /* 차단 배지, 입력 오류, 대차 차이, 위험 동작 */
+  --color-blocked-hover: var(--p-red-700);
+  --color-blocked-tint: var(--p-red-50);
+  --color-hold: var(--p-amber-700); /* 사람의 확인을 기다리는 보류 */
+  --color-hold-tint: var(--p-amber-50);
+
+  --radius-sm: 2px; /* 배지, 체크박스 */
+  --radius-md: 4px; /* 버튼, 입력 */
+  --radius-lg: 6px; /* 팝업, 대화상자, 드로어. 안에 든 것도 자기 토큰을 그대로 쓴다(동심 계산 안 함) */
+  --radius-full: 9999px;
+  --shadow-pop: 0 8px 24px -8px rgb(29 29 29 / 0.24); /* 팝업에만 */
+  --default-transition-duration: 100ms; /* transition 클래스의 기본 길이. 장식 모션은 두지 않는다 */
+
+  /* 고객: 글꼴. 한국어 사내 시스템이면 Pretendard 하나 */
+  --font-sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  /* 크기 5단. 줄 높이는 크기와 짝지은 px(관례) */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px; /* 표 */
+  --text-sm--line-height: 20px;
+  --text-base: 14px; /* 본문 */
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px; /* 화면 제목 */
+  --text-xl--line-height: 28px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-variant-numeric: tabular-nums; /* 숫자 열과 바뀌는 금액이 흔들리지 않게 */
+    word-break: keep-all; /* 한국어 낱말 중간에서 줄을 바꾸지 않는다 */
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

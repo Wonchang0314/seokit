@@ -8,6 +8,8 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 고객은 데모에서 로딩·빈 상태·에러를 가장 먼저 밟는다. 이 스킬은 그 순간의 규칙만 담는다. 레포의 디자인 시스템에 같은 역할의 컴포넌트(Skeleton, Spinner, Button 의 loading prop)가 있으면 그것을 쓴다.
 
+**화면을 고치기 전에 규약을 먼저 읽는다.** 과제에 디자인 문서(`design/DESIGN.md` 등)나 토큰 파일이 있으면 그것을 따른다. 없고 사내 시스템(ERP·OMS·백오피스)이면 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-defaults.md` 의 기본값과 `${CLAUDE_PLUGIN_ROOT}/templates/internal-ui/tokens.css` 를 쓴다.
+
 ## 로딩 표시
 
 - **텍스트만으로 로딩을 표시하지 않는다.** 콘텐츠 영역은 스켈레톤, 작은 영역·짧은 작업은 스피너를 쓴다. `"Loading…"` 같은 문구는 시각 표시 옆에 붙이는 보조이지 대신이 아니다.
@@ -35,10 +37,22 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 - **성공할 가능성이 높은 동작은 낙관적으로 갱신**하고, 실패하면 되돌리고 알린다. (출처: Vercel)
 - **되돌릴 수 없는 동작은 확인하거나 되돌리기(Undo)를 준다.** (출처: Vercel)
 
+## 시연 전 반드시
+
+토큰이 막지 못하고, 걸리면 스타일과 상관없이 업무가 막히는 것들이다. 화면 작업을 끝내기 전에 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-checks.md` 의 명령으로 찾는다.
+
+- **잘린 값은 전체를 볼 길을 준다.** `truncate` 한 상품명·옵션·사유에 상세 열기, 펼침, 키보드로도 열리는 툴팁 중 하나. hover 전용 `title` 만으로는 부족하다. (출처: jakub)
+- **아이콘만 있는 버튼에는 이름**(`aria-label`)을 준다. 행의 수정·삭제 버튼. (출처: jakub)
+- **키보드로 닿는 것은 포커스가 보이고, 포인터로 되는 것은 키보드로도 된다.** 행 클릭으로만 여는 상세를 두지 않는다. (출처: jakub)
+- **색만으로 상태를 전하지 않는다.** 상태 배지는 모양·아이콘을 함께, 입력 오류는 빨간 테두리에 문구를 함께. (출처: jakub)
+- **의미색은 제 뜻에만.** 빨강은 차단·오류뿐이다. 음수·하락·필수 표시·일반 강조에 쓰지 않는다. (출처: jakub)
+- **가로로 넘치는 표는 넘친다는 단서를 준다.** 오른쪽 열이 더 있음을 그림자·페이드나 고정 열로 보인다. (출처: jakub)
+- **오류는 고치는 법을 말한다.** "실패했습니다"가 아니라 "전송하지 못했습니다. 연결을 확인하고 다시 보내세요". 여러 건을 처리하면 부분 성공을 따로 적는다. (출처: jakub)
+
 ## 확인
 
 화면을 띄워 볼 수 있으면, 네트워크를 느리게(DevTools throttling 또는 응답 지연) 하고 로딩 → 결과 전환에서 아래 콘텐츠가 움직이지 않는지 본다. 보지 못했으면 봤다고 하지 않는다.
 
 ---
 
-"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. 텍스트만으로 로딩 표시 금지, 이전 데이터 유지, 상태 간 같은 자리, 확인 절차는 seokit 규칙이다.
+"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. "(출처: jakub)" 표시 규칙은 [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (commit 672ae44, MIT License)의 better-interface 무조건 막는 항목에서 사내 시스템에 자주 걸리는 것을 골라 한국어로 다시 썼다. 텍스트만으로 로딩 표시 금지, 이전 데이터 유지, 상태 간 같은 자리, 확인 절차는 seokit 규칙이다.
