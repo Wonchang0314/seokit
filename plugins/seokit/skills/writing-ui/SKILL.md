@@ -8,6 +8,13 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 고객은 데모에서 로딩·빈 상태·에러를 가장 먼저 밟는다. 모델이 스스로 잘 하는 것(스켈레톤을 실제 행 구조로, 이미지 자리 잡기, 빈 상태와 에러 구분, `aria-busy`)은 적지 않는다. 비교 실행에서 스킬이 있을 때만 지켜진 것만 담는다. 레포의 디자인 시스템에 같은 역할의 컴포넌트(Skeleton, Spinner, Button 의 loading prop)가 있으면 그것을 쓴다.
 
+**화면을 고치기 전에 규약을 먼저 읽는다.** 과제에 디자인 문서(`design/DESIGN.md` 등)나 토큰 파일이 있으면 그것을 따른다. 없고 사내 시스템(ERP·OMS·백오피스)이면 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-defaults.md` 의 기본값과 `${CLAUDE_PLUGIN_ROOT}/templates/internal-ui/tokens.css` 를 쓴다.
+
+**고칠 방법이 여럿이면 싼 것부터 고른다.** 더하는 것은 마지막이다. (출처: jakub)
+1. 지운다 — 화면에서는 공간이 이미 나누는 구분선, 자주 쓰는 동작의 애니메이션, 기본 요소가 이미 주는 ARIA.
+2. 있는 것을 쓴다 — 과제의 토큰·간격 단계·`ds/` 래퍼가 먼저, 같은 역할의 래퍼가 없으면 플랫폼 기본 요소(`<button>`·`<select>`·`<dialog>`, 브라우저 포커스 링). 같은 일을 하는 컴포넌트를 직접 짓지 않고, 새 값이나 임의 값(`w-[343px]`)을 만들지 않는다.
+3. 그래도 안 되면 값을 고치고, 마지막에 새 토큰·래퍼·미디어 쿼리를 더한다. 앞 단계로 고칠 수 있던 것을 더했다면 리뷰에서 지적하고, 고친 모습은 삭제다.
+
 ## 로딩 표시
 
 - **텍스트만으로 로딩을 표시하지 않는다.** 콘텐츠 영역은 스켈레톤, 작은 영역·짧은 작업은 스피너. `"저장 중…"` 같은 문구는 시각 표시 옆의 보조이지 대신이 아니다.
@@ -21,6 +28,18 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 - **결과 문구 자리를 미리 잡는다.** "저장했습니다"·에러 문구가 나타나고 사라질 때 폼 높이가 변하지 않게 한다.
 - **바뀌는 숫자는 `font-variant-numeric: tabular-nums`.** 금액·카운터가 바뀔 때 옆 요소가 흔들리지 않는다. (출처: Vercel)
 
+## 시연 전 반드시
+
+토큰이 막지 못하고, 걸리면 스타일과 상관없이 업무가 막히는 것들이다. 화면 작업을 끝내기 전에 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-checks.md` 의 명령으로 찾는다.
+
+- **잘린 값은 전체를 볼 길을 준다.** `truncate` 한 상품명·옵션·사유에 상세 열기, 펼침, 키보드로도 열리는 툴팁 중 하나. hover 전용 `title` 만으로는 부족하다. (출처: jakub)
+- **아이콘만 있는 버튼에는 이름**(`aria-label`)을 준다. 행의 수정·삭제 버튼. (출처: jakub)
+- **키보드로 닿는 것은 포커스가 보이고, 포인터로 되는 것은 키보드로도 된다.** 행 클릭으로만 여는 상세를 두지 않는다. (출처: jakub)
+- **색만으로 상태를 전하지 않는다.** 상태 배지는 모양·아이콘을 함께, 입력 오류는 빨간 테두리에 문구를 함께. (출처: jakub)
+- **의미색은 제 뜻에만.** 빨강은 차단·오류뿐이다. 음수·하락·필수 표시·일반 강조에 쓰지 않는다. (출처: jakub)
+- **가로로 넘치는 표는 넘친다는 단서를 준다.** 오른쪽 열이 더 있음을 그림자·페이드나 고정 열로 보인다. (출처: jakub)
+- **오류는 고치는 법을 말한다.** "실패했습니다"가 아니라 "전송하지 못했습니다. 연결을 확인하고 다시 보내세요". 여러 건을 처리하면 부분 성공을 따로 적는다. (출처: jakub)
+
 ---
 
-"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. 나머지는 seokit 규칙이다.
+"(출처: Vercel)" 표시 규칙은 [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) (commit 434b7f9, MIT License, Copyright (c) 2025 Vercel Labs)에서 골라 옮겼다. "(출처: jakub)" 표시 규칙은 [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (commit 672ae44, MIT License)의 better-interface 에서 골라 한국어로 다시 썼다. 시연 전 목록은 무조건 막는 항목 가운데 사내 시스템에 자주 걸리는 것, 고치는 순서는 "싼 수정 먼저" 사다리다. 나머지는 seokit 규칙이다.

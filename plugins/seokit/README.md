@@ -60,7 +60,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | fde | 지휘자 — 파일을 쓰지 않는다("진행" 뒤의 `spec.mjs done` 완료 표시만 예외) |
 | writing-tests | 테스트 쓰는 법(순서 · 잡는 고장 · 진짜 코드) — 테스트를 쓸 때 참고 |
 | writing-code | 코드 쓰는 법(범위 · 구조 · 근본 원인 · TypeScript · React) — 코드를 쓸 때 참고 |
-| writing-ui | 로딩·비동기 상태와 레이아웃 밀림 — 텍스트만 로딩 금지, 스켈레톤은 최종 콘텐츠와 같은 크기. Vercel Web Interface Guidelines 에서 고른 규칙 포함 |
+| writing-ui | 로딩·비동기 상태와 레이아웃 밀림 — 텍스트만 로딩 금지, 스켈레톤은 최종 콘텐츠와 같은 크기. 화면을 고치기 전에 과제 규약을 읽고, 없으면 사내 시스템 기본값을 쓴다. 시연 전 반드시 목록(잘린 값, 아이콘 버튼 이름, 키보드, 색만으로 전하는 상태, 의미색, 넘치는 표, 오류 문구). 고칠 때는 지우기 → 있는 것(과제 래퍼·토큰, 없으면 플랫폼 기본 요소) → 값 → 더하기 순서. Vercel Web Interface Guidelines · jakubkrehel/skills 에서 고른 규칙 포함 |
 
 ## 설계 원칙
 
@@ -90,6 +90,8 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
 
 규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`, `references/report-standard.md`(보고 기준 — fde-report·fde-pitch 공통).
+
+사내 시스템 UI: `references/internal-ui-defaults.md`(무채색 + 예외색 둘, 상태 톤 6가지, 모서리 2/4/6, 외부 리뷰 스킬에 알릴 관례) · `templates/internal-ui/tokens.css`(Tailwind 기본 팔레트·모서리·그림자를 지운 토큰 템플릿, 과제의 `src/ds/` 로 복사). `references/internal-ui-checks.md`(토큰이 못 잡는 고장 16가지를 찾는 grep 명령과 고치는 법). `scripts/ui-tokens.test.mjs` 가 템플릿의 대비와 팔레트 제거를 잰다.
 
 ## 테스트
 
