@@ -39,6 +39,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 모듈마다      ② 합의  /fde-spec ⇄ /fde-decision   (정하면 바로 기록, 기록하면 스펙을 맞춤)
               ③ 구현  규칙 ID 마다 테스트 먼저 (writing-tests · writing-code)
               ④ 검증  typecheck·lint·test 통과 → spec.mjs done (규칙마다 테스트가 있어야 완료 표시)
+                      (권장) /fde-relay — 만든 쪽이 아닌 모델의 교차 리뷰, 지적은 재현 테스트로 판정
 수시로        /fde-handoff                    (작업이 끝나거나 세션을 나눌 때)
               /fde-frame 고치기                (가정이 바뀌었을 때 — 버전을 올리고 이유 한 줄)
 보고할 때     /fde-report                     (1쪽 메모 → 맥락 없는 독자의 되말하기 → 한 가지씩 고침)
@@ -57,6 +58,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
 | fde-report | `report/<이름>/` — `card.md`(청중·의도·구조) · `v1.md, v2.md …`(옛 버전을 지우지 않음) · `review-N.md`(되말하기 · 차이 하나 · 고칠 것 하나) |
 | fde-pitch | `pitch/index.html` — 어떤 과제든 같은 모양의 5초 슬라이드 |
+| fde-relay | 다른 모델(Codex)과 Paseo 로 주고받기 — 교차 리뷰 `.fde/relay/review-*.json`(`seokit-review/1`) · 핸드오프 넘김 문서·작업 끝 브리핑 · 위원회. 모양은 `references/agent-output.md` 하나 |
 | fde | 지휘자 — 파일을 쓰지 않는다("진행" 뒤의 `spec.mjs done` 완료 표시만 예외) |
 | writing-tests | 테스트 쓰는 법(순서 · 잡는 고장 · 진짜 코드) — 테스트를 쓸 때 참고 |
 | writing-code | 코드 쓰는 법(범위 · 구조 · 근본 원인 · TypeScript · React) — 코드를 쓸 때 참고 |
@@ -87,7 +89,10 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | `pitch.mjs` | 슬라이드 `init`(빈 틀) · 검증 → `pitch/index.html` · `check` |
 | `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |
 | `report.mjs` | 보고 메모 `new` · `check`(형식) · `reader`(독자 꾸러미, `--pitch` 는 슬라이드 제목) · `review` · `next` |
+| `relay.mjs` | 다른 모델과 주고받기 `packet review`(FRAME·스펙·diff 만 담은 리뷰 꾸러미) · `check review\|handoff\|brief`(형식 계약 검사) · `agents`(AGENTS.md 에 rules.md + 형식 계약 블록, `--check`) · `schema` |
 | `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
+
+다른 모델과 주고받기: `references/agent-output.md`(형식 계약 — 리뷰 결과 JSON · 넘김 문서 · 작업 끝 브리핑) · `references/review.schema.json`(`paseo run --output-schema` 용). Claude 는 훅으로, Codex 는 `AGENTS.md` 의 seokit 블록으로 같은 규칙과 같은 형식을 읽는다.
 
 규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`, `references/report-standard.md`(보고 기준 — fde-report·fde-pitch 공통).
 
@@ -100,6 +105,8 @@ node --test 'plugins/seokit/scripts/*.test.mjs' 'plugins/seokit/hooks/*.test.mjs
 ```
 
 ## 바뀐 것 (2026-12)
+
+- `fde-relay` 와 형식 계약(`references/agent-output.md`)을 더했다. Claude 와 Codex 를 Paseo 로 함께 쓸 때, 두 모델의 관점은 달라도 산출물의 모양은 같게 하려는 것이다. Paseo 의 `/paseo-handoff`·`/paseo-advisor` 는 결과 양식이 없거나 seokit 넘김 문서와 다른 양식을 쓴다. 그리고 Codex 는 SessionStart 훅으로 들어가는 `rules.md` 를 받지 못한다. 그래서 형식은 계약 한 장과 검사 스크립트가, Codex 쪽 규칙은 `relay.mjs agents` 가 만드는 AGENTS.md 블록이 맡는다. 리뷰 꾸러미에는 만든 쪽의 결론을 넣지 않는다(fde-report 의 맥락 없는 독자와 같은 이유).
 
 - **플러그인을 하나로 합쳤다** (`seokit-dev` + `seokit-consulting` → `seokit`). 실제 일은 컨설팅과 개발이 섞여 있어 나눌 이유가 없었다. 개발 쪽은 최소로 줄였다.
   - 뺀 것: `tdd`·`review-loop`(기계 검사는 그냥 돌리고 그 통과가 게이트), `code-reviewer` agent(Claude Code 기본 `/code-review` 를 쓴다), 문서 동기화 훅(`rules.md` 한 문장으로 충분했다), `update-docs`·`init`·`explain-diff-notion`·`code-rules`·`typescript-best-practice`(필요한 것만 `writing-code` 로 줄여 옮김).
