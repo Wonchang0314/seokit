@@ -1,32 +1,21 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "seokit",
-  "description": "Wonchang's Claude Code plugins — seokit-dev for development (TDD, review loop, docs alignment) and seokit-consulting for FDE/consulting work (briefs, module specs, decision records, handoff, memos, pitch).",
+  "description": "Wonchang's Claude Code plugin — seokit, an FDE workflow that mixes consulting and development.",
   "owner": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"
   },
   "plugins": [
     {
-      "name": "seokit-dev",
-      "description": "TDD and a size-aware review loop, with hooks that keep code and docs aligned.",
-      "author": {
-        "name": "Wonchang Seok",
-        "email": "developerseok@gmail.com"
-      },
-      "category": "development",
-      "source": "./plugins/seokit-dev",
-      "homepage": "https://github.com/Wonchang0314/seokit"
-    },
-    {
-      "name": "seokit-consulting",
-      "description": "FDE/consulting workflow — beginner brief, per-module specs with flow diagrams, ADR-style decision records in the user's own words, a short HANDOFF board, one-page decision memos with a cold-read feedback loop, and PT.",
+      "name": "seokit",
+      "description": "FDE workflow — FRAME.md compass, /fde conductor, briefs, module specs, decisions, handoff, memos, pitch, and always-on session rules.",
       "author": {
         "name": "Wonchang Seok",
         "email": "developerseok@gmail.com"
       },
       "category": "productivity",
-      "source": "./plugins/seokit-consulting",
+      "source": "./plugins/seokit",
       "homepage": "https://github.com/Wonchang0314/seokit"
     }
   ]

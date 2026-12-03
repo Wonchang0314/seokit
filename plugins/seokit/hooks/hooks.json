@@ -1,0 +1,16 @@
+{
+  "description": "seokit — 세션 시작 때 작업 규칙(rules.md)을 넣는다. 다른 훅은 없다(규칙은 문장으로만).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null 2>&1 && node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\" || exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
