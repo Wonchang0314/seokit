@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { createHash } from 'node:crypto';
+import { fitSha } from './pitch.mjs';
 
 export const MIN_FONT = 24;
 
@@ -259,7 +259,7 @@ async function main() {
   const errors = judgeFit(slides, (html.match(/<section class="slide/g) ?? []).length);
   const blocks = slides.flatMap((s) => s.wrap.map((b) => ({ n: s.n, ...b })));
   const wrap = judgeWrap(blocks);
-  const rec = { schema: 'fde-pitch-fit/1', sha: createHash('sha256').update(html).digest('hex'), at: new Date().toISOString(), slides: slides.length, errors, wrap: wrap.map((x) => x.msg) };
+  const rec = { schema: 'fde-pitch-fit/1', sha: fitSha(html), at: new Date().toISOString(), slides: slides.length, errors, wrap: wrap.map((x) => x.msg) };
   fs.writeFileSync(path.join(dir, '.fde', 'pitch-fit.json'), JSON.stringify(rec, null, 2) + '\n');
   // 줄바꿈 품질은 판정이 경험값이라 막지 않고 알린다(PT-14). 뜻 덩어리(예: "매출 전표 / 생성")는 --lines 로 보고 사람이 판단한다
   if (process.argv.includes('--lines')) console.log(`[여러 줄인 글 — 화면 번호, 가장 긴 줄 대비 폭]\n${formatLines(blocks) || '(없음)'}`);

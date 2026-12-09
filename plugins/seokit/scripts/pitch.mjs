@@ -20,6 +20,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { loadDecisions } from './decisions.mjs';
 import { compute, fmt, isScale } from './pitch-data.mjs';
+import { renderPresenter } from './pitch-presenter.mjs';
 
 export const SCHEMA = 'fde-pitch/4';
 // 청중에 따라 틀을 고른다(docs/decisions/0001). 장 종류 이름은 검사 안내에만 쓰고 화면에는 붙이지 않는다(기준 §2·§6).
@@ -62,6 +63,13 @@ const filled = (v) => typeof v === 'string' && v.trim().length > 0;
 const len = (s) => [...plain(s)].length;
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
+// 넘침 기록의 sha: 대본(notes)은 화면에 그려지지 않으므로 빼고 잰다 — 발표자 화면에서 대본만 고쳐도 넘침 검사를 다시 할 필요가 없다(PT-19)
+export const fitSha = (html) => sha(html.replace(/<aside class="notes">[\s\S]*?<\/aside>/g, ''));
+// 창 동기화 채널·청중 창 이름(PT-16): 과제마다 달라야 두 발표를 함께 띄워도 섞이지 않는다
+export function deckChannel(p) {
+  const h = sha(JSON.stringify([p.project ?? '', p.company ?? '', plain(p.title)])).slice(0, 10);
+  return { channel: `fde-pitch-${h}`, win: `fde-pitch-audience-${h}` };
+}
 const insideProject = (f) => filled(f) && !path.isAbsolute(f) && !/^[A-Za-z]:|^\\/.test(f) && !f.split(/[\\/]/).includes('..');
 
 // ── 색 ────────────────────────────────────────────────────────────────
@@ -189,7 +197,7 @@ function shotHtml(sh, ctx) {
 // ── 대본 칸: { say: 말할 것, qa: [질문 대비], basis: [근거 덧붙임] } ──────────────
 // 근거는 렌더러가 sources·CSV·결정 기록에서 채우고, basis 는 그 밖에 덧붙일 것만. 내부 번호는 질문 대비에서만(기준 §3).
 const INTERNAL_ID = /(?<![A-Za-z0-9])([DT]\d{4,})(?![0-9])/;
-function checkNotes(n, at) {
+export function checkNotes(n, at) {
   if (n == null) return [];
   if (typeof n !== 'object' || Array.isArray(n)) return [`${at} notes 는 { say, qa, basis } — say: 말할 것, qa: 질문 대비 목록, basis: 근거 덧붙임 목록`];
   const e = [];
@@ -459,25 +467,26 @@ function packRisks(items) {
 // p + ctx → 실제 장 목록. { body, needFeatured, brief? } — 어느 틀이든 부록은 없다(0002·0003). 화면에 없는 결정은 brief 로 대본에 간다
 export function buildDeck(p, ctx) {
   const notesFor = p.notesFor ?? {};
-  const of = (k) => (p.slides ?? []).filter((s) => s.kind === k);
+  // noteKey = 이 장 대본의 원천 위치(발표자 화면이 고친 대본을 저장할 곳, PT-19). 나뉜 장의 뒤쪽은 자기 대본이 없다
+  const of = (k) => (p.slides ?? []).map((s, i) => ({ ...s, noteKey: `slides.${i}` })).filter((s) => s.kind === k);
   const visual = (s) => ({ ...s, view: 'visual' });
   const demo = (s) => (s.shots ? [{ ...s, view: 'shots' }] : split(s, 'steps', 'steps'));
-  const split = (s, key, view) => chunk(s[key] ?? [], PER_SLIDE).map((part, i, all) => ({ ...s, view, [key]: part, from: i * PER_SLIDE, part: all.length > 1 ? `${i + 1}/${all.length}` : '', ...(i ? { notes: undefined } : {}) }));
+  const split = (s, key, view) => chunk(s[key] ?? [], PER_SLIDE).map((part, i, all) => ({ ...s, view, [key]: part, from: i * PER_SLIDE, part: all.length > 1 ? `${i + 1}/${all.length}` : '', ...(i ? { notes: undefined, noteKey: null } : {}) }));
 
   const decs = ctx.decisions?.decisions ?? [];
   const confirmed = decs.filter((d) => d.status === 'done');
   const provCount = decs.filter((d) => d.status === 'provisional').length;
-  const decSlides = (d) => splitVerbatim(d.why).map((quote, i, all) => ({ kind: 'decision', view: 'decision', id: d.id, title: d.question, choice: d.choice, quote, part: all.length > 1 ? `${i + 1}/${all.length}` : '', evidenceIds: d.evidenceIds ?? [], notes: i ? undefined : notesFor[d.id] }));
+  const decSlides = (d) => splitVerbatim(d.why).map((quote, i, all) => ({ kind: 'decision', view: 'decision', id: d.id, title: d.question, choice: d.choice, quote, part: all.length > 1 ? `${i + 1}/${all.length}` : '', evidenceIds: d.evidenceIds ?? [], notes: i ? undefined : notesFor[d.id], noteKey: i ? null : `notesFor.${d.id}` }));
   const none = [{ kind: 'decision', view: 'no-decision', title: '아직 확정한 결정이 없다', provisional: provCount }];
 
   const items = riskItems(p, ctx);
   const riskSlides = () => [
-    { kind: 'risk', view: 'risk-summary', title: items.length ? `정하지 못했거나 남은 위험이 ${items.length}건이다` : '임시 결정과 남은 위험은 없다', provisional: provCount, other: (p.risks ?? []).length, notes: notesFor.risk },
+    { kind: 'risk', view: 'risk-summary', title: items.length ? `정하지 못했거나 남은 위험이 ${items.length}건이다` : '임시 결정과 남은 위험은 없다', provisional: provCount, other: (p.risks ?? []).length, notes: notesFor.risk, noteKey: 'notesFor.risk' },
     ...packRisks(items).map((part, i, all) => ({ kind: 'risk', view: 'risk-items', title: '아래 항목이 남아 있다', items: part, part: all.length > 1 ? `${i + 1}/${all.length}` : '' })),
   ];
   if (p.frame === 'customer') {
     const top = { project: p.project };
-    const cover = { kind: 'cover', view: 'cover', title: p.title, subtitle: p.subtitle, date: p.date, notes: notesFor.cover, ...top };
+    const cover = { kind: 'cover', view: 'cover', title: p.title, subtitle: p.subtitle, date: p.date, notes: notesFor.cover, noteKey: 'notesFor.cover', ...top };
     const closing = of('closing').flatMap((s) => (s.asks?.length ? split(s, 'asks', 'ask') : [{ ...s, view: 'ask', asks: [] }]).map((x) => ({ ...x, ...top })));
     const body = [cover, ...of('company').map(visual), ...of('problem').map(visual), ...of('solution').map(visual), ...of('demo').flatMap(demo), ...closing];
     // 부록은 없다. 결정·위험은 화면 대신 대본 끝의 "발표 전 숙지" 칸으로(renderScript)
@@ -560,7 +569,7 @@ blockquote{margin:0;font-size:28px;line-height:1.5;white-space:pre-wrap;backgrou
 .risk p{margin:0;font-size:26px}.risk p.t{font-weight:700}.risk p.s{font-size:24px;color:var(--sub)}
 .notes{display:none;position:absolute;inset:auto 0 0 0;background:var(--ink);color:#fff;font-size:20px;padding:20px 72px;max-height:60%;overflow:auto;white-space:pre-wrap}.notes h4{margin:12px 0 4px;font-size:16px;color:var(--mute)}.notes h4:first-child{margin-top:0}
 body.show-notes .notes{display:block}
-.hud{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:var(--sub);pointer-events:none;animation:hud 5s forwards}@keyframes hud{0%,80%{opacity:1}100%{opacity:0}}
+.embed .hud{display:none}.hud{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:var(--sub);pointer-events:none;animation:hud 5s forwards}@keyframes hud{0%,80%{opacity:1}100%{opacity:0}}
 /* 줄바꿈(PT-14): keep-all 은 어절 중간을 막고, balance 는 자투리 줄을 줄인다. 뜻 덩어리는 문구의 {{ }} → .nw 로 */
 .subtitle,.body,.num span,.pain .big span,.gl,.cn,.cb,.ca,.cs b,.cs s,.node,.why,.choice,.step .do,.step .see,.ask b,.risk p{text-wrap:balance}
 blockquote{text-wrap-style:pretty}
@@ -723,16 +732,16 @@ ${notesHtml(scriptParts(s, ctx))}
 
 // 강조색은 고객 색 하나(기준 §6): accent 를 따로 적지 않으면 확인된 고객 색. 고객 색이 없으면 무채색.
 const INK = '#1F1C1C';
-const brandOf = (p, ctx) => {
+export const brandOf = (p, ctx) => {
   const br = ctx.brand ?? {};
   return { name: br.name ?? p.company ?? '', logo: br.logo, accent: br.accent ?? br.color ?? INK };
 };
-const withBook = (p, ctx) => (ctx.book ? ctx : { ...ctx, book: sourceBook(p, ctx) });
+export const withBook = (p, ctx) => (ctx.book ? ctx : { ...ctx, book: sourceBook(p, ctx) });
 
 // 화면에 보이는 글(대본 제외). 맥락 없는 독자 점검용(report.mjs reader --pitch)
 const unesc = (x) => x.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
 // 클릭 단계가 있는 장(change·shots)은 같은 쪽 번호의 화면 여러 장으로 그린다. undefined = 기본 화면
-const framesOf = (s, ctx) => (s.view === 'visual' && s.visual.type === 'change' ? [...s.visual.steps.map(changeStep), undefined] : s.view === 'shots' ? s.shots.map((sh) => shotHtml(sh, ctx)) : [undefined]);
+export const framesOf = (s, ctx) => (s.view === 'visual' && s.visual.type === 'change' ? [...s.visual.steps.map(changeStep), undefined] : s.view === 'shots' ? s.shots.map((sh) => shotHtml(sh, ctx)) : [undefined]);
 export function screenText(s, ctx) {
   ctx = withBook({}, ctx);
   const html = framesOf(s, ctx).map((m) => m ?? slideParts(s, ctx).main).join('<br>')
@@ -800,25 +809,67 @@ ${html}
 <div class="hud">←/→ 이동 · N 발표자 메모 · P 인쇄</div>
 <script>
 (() => {
+  // 창 동기화(PT-16): 같은 과제의 덱 창끼리 BroadcastChannel(없으면 localStorage)로 같은 화면. ?embed 면 발표자 화면(부모)과 postMessage
+  const CH = ${JSON.stringify(deckChannel(p).channel)};
+  const embed = new URLSearchParams(location.search).has('embed');
+  if (embed) document.documentElement.classList.add('embed');
+  const framed = embed && window.parent !== window;
+  let bc = null;
+  try { bc = new BroadcastChannel(CH); } catch {}
+  let quiet = true;
   const deck = document.querySelector('.deck');
   const s = [...document.querySelectorAll('.slide')];
   const fit = () => { const k = Math.min(innerWidth / 1280, innerHeight / 720); deck.style.transform = 'scale(' + k + ') translate(-50%,-50%)'; };
   addEventListener('resize', fit); fit();
   let i = Math.max(0, Math.min(s.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
-  const show = (n) => { i = Math.max(0, Math.min(s.length - 1, n)); s.forEach((el, k) => el.classList.toggle('on', k === i)); try { history.replaceState(null, '', '#' + (i + 1)); } catch {} };
+  const state = () => ({ type: 'deck-state', cur: i, total: s.length });
+  const emit = () => {
+    const m = state();
+    if (framed) window.parent.postMessage(m, '*');
+    if (quiet) return;
+    bc?.postMessage(m);
+    try { localStorage.setItem(CH, JSON.stringify({ ...m, t: Date.now() })); } catch {}
+  };
+  const show = (n) => {
+    i = Math.max(0, Math.min(s.length - 1, n));
+    s.forEach((el, k) => el.classList.toggle('on', k === i));
+    if (!embed) try { history.replaceState(null, '', '#' + (i + 1)); } catch {}
+    emit();
+  };
+  const follow = (m) => { if (!m || m.type !== 'deck-state' || m.cur === i) return; quiet = true; show(m.cur); quiet = false; };
+  if (bc) bc.onmessage = (e) => (e.data?.type === 'deck-hello' ? bc.postMessage(state()) : follow(e.data));
+  addEventListener('storage', (e) => { if (e.key === CH && e.newValue) try { follow(JSON.parse(e.newValue)); } catch {} });
+  const nav = (k) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(k)) show(i + 1);
+    else if (['ArrowLeft', 'PageUp'].includes(k)) show(i - 1);
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(s.length - 1);
+    else return false;
+    return true;
+  };
+  addEventListener('message', (e) => {
+    const d = e.data;
+    if (!framed || !d || e.source !== window.parent) return;
+    if (d.type === 'deck-key') nav(d.key);
+    else if (d.type === 'deck-go') show(d.cur);
+    else if (d.type === 'deck-ask') emit();
+  });
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
-    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
-    if (e.key === 'Home') show(0); if (e.key === 'End') show(s.length - 1);
-    if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('show-notes');
-    if (e.key === 'p' || e.key === 'P') print();
+    if (nav(e.key)) { e.preventDefault(); return; }
+    // 한글 입력 상태에서도 자판 위치(e.code)로 읽는다
+    const k = /^Key[A-Z]$/.test(e.code ?? '') ? e.code.slice(3).toLowerCase() : e.key;
+    if (framed) { window.parent.postMessage({ type: 'deck-passkey', key: k }, '*'); return; }
+    if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
+    if (k === 'p' || k === 'P') print();
   });
   let x0 = null;
   addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; });
   addEventListener('hashchange', () => { const n = (parseInt(location.hash.slice(1), 10) || 1) - 1; if (n !== i) show(n); });
   show(i);
+  quiet = false;
+  bc?.postMessage({ type: 'deck-hello' });
 })();
 </script></body></html>
 `;
@@ -892,12 +943,31 @@ export function checkPitch(dir) {
   const fp = path.join(dir, '.fde', 'pitch-fit.json');
   if (!fs.existsSync(fp)) return ['넘침 검사 기록 없음 — pitch-fit.mjs 실행'];
   const fit = JSON.parse(fs.readFileSync(fp, 'utf8'));
-  if (fit.sha !== sha(html)) return ['넘침 검사 기록이 지금 HTML 의 것이 아님 — pitch-fit.mjs 로 다시 검사'];
+  if (fit.sha !== fitSha(html)) return ['넘침 검사 기록이 지금 HTML 의 것이 아님 — pitch-fit.mjs 로 다시 검사'];
   if (!Array.isArray(fit.errors)) return ['넘침 검사 기록에 errors 없음 — pitch-fit.mjs 로 다시 검사'];
   if (fit.errors.length) return fit.errors;
   const sp = path.join(dir, 'pitch', 'script.md');
   if (!fs.existsSync(sp)) return ['pitch/script.md 없음 — pitch.mjs 로 다시 렌더'];
   if (fs.readFileSync(sp, 'utf8') !== renderScript(doc, ctx)) return ['pitch/script.md 를 그린 뒤 원천이 바뀜(또는 손으로 고침) — pitch.json 의 notes 를 고치고 pitch.mjs 로 다시 렌더'];
+  const pr = path.join(dir, 'pitch', 'presenter.html');
+  if (!fs.existsSync(pr)) return ['pitch/presenter.html 없음 — pitch.mjs 로 다시 렌더'];
+  if (fs.readFileSync(pr, 'utf8') !== renderPresenter(doc, ctx)) return ['pitch/presenter.html 을 그린 뒤 원천이 바뀜(또는 손으로 고침) — pitch.mjs 로 다시 렌더'];
+  return [];
+}
+
+// pitch.json → pitch/index.html · script.md · presenter.html (PT-15). 검증 실패면 아무것도 쓰지 않고 오류 목록을 돌려준다
+export function renderAll(dir) {
+  const pp = path.join(dir, '.fde', 'pitch.json');
+  if (!fs.existsSync(pp)) return [`${pp} 없음 — node pitch.mjs init ${dir} 로 빈 틀부터`];
+  const p = JSON.parse(fs.readFileSync(pp, 'utf8'));
+  const ctx = loadCtx(dir);
+  const errors = validatePitch(p, ctx);
+  if (errors.length) return errors;
+  const out = path.join(dir, 'pitch');
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'index.html'), renderSlides(p, ctx));
+  fs.writeFileSync(path.join(out, 'script.md'), renderScript(p, ctx));
+  fs.writeFileSync(path.join(out, 'presenter.html'), renderPresenter(p, ctx));
   return [];
 }
 
@@ -934,23 +1004,14 @@ function main() {
     if (wrap.length) console.log(`줄바꿈 점검 남은 것 ${wrap.length}건 (막지 않음):\n${wrap.map((x) => `  - ${x}`).join('\n')}`);
     return;
   }
-  if (!fs.existsSync(pp)) {
-    console.error(`${pp} 없음 — node pitch.mjs init ${dir} 로 빈 틀부터`);
-    process.exit(1);
-  }
-  const p = JSON.parse(fs.readFileSync(pp, 'utf8'));
-  const ctx = loadCtx(dir);
-  const errors = validatePitch(p, ctx);
+  const errors = renderAll(dir);
   if (errors.length) {
     console.error(`[PT 검증 실패] ${errors.length}건:`);
     for (const x of errors) console.error(`  - ${x}`);
     process.exit(1);
   }
-  fs.mkdirSync(path.join(dir, 'pitch'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'pitch', 'index.html'), renderSlides(p, ctx));
-  fs.writeFileSync(path.join(dir, 'pitch', 'script.md'), renderScript(p, ctx));
-  console.log(`렌더 완료: ${path.join(dir, 'pitch', 'index.html')} · 대본 ${path.join(dir, 'pitch', 'script.md')}`);
-  console.log(`다음: node pitch-fit.mjs ${dir} (넘침 검사)`);
+  console.log(`렌더 완료: ${path.join(dir, 'pitch', 'index.html')} · 대본 ${path.join(dir, 'pitch', 'script.md')} · 발표자 화면 ${path.join(dir, 'pitch', 'presenter.html')}`);
+  console.log(`다음: node pitch-fit.mjs ${dir} (넘침 검사) · 발표 때: node pitch-serve.mjs ${dir}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

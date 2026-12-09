@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, sha, BODY_SLIDE_MAX, TITLE_MAX as TITLE_MAX_FOR_TEST } from './pitch.mjs';
+import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, fitSha, BODY_SLIDE_MAX, TITLE_MAX as TITLE_MAX_FOR_TEST } from './pitch.mjs';
 import { parseCsv, compute } from './pitch-data.mjs';
 import { judgeFit, judgeWrap, measureHtml, findChrome } from './pitch-fit.mjs';
 import { pitchPacket } from './report.mjs';
+import { renderPresenter } from './pitch-presenter.mjs';
 
 const dec = (id, why = '발주 파일이 나간 뒤에는 되돌릴 수 없다.') => ({
   id, kind: 'judgment', status: 'done', question: `${id} 언제 막나`, choice: '발주 직전', why, evidenceIds: ['00002'],
@@ -255,10 +256,12 @@ test('check: 렌더·넘침 기록이 없거나 옛것이면 실패, 원천이 �
   assert.match(chk(), /넘침 검사 기록 없음/);
   w('.fde/pitch-fit.json', { sha: 'old', errors: [] });
   assert.match(chk(), /다시 검사/);
-  w('.fde/pitch-fit.json', { sha: sha(html), errors: ['3장 넘침'] });
+  w('.fde/pitch-fit.json', { sha: fitSha(html), errors: ['3장 넘침'] });
   assert.match(chk(), /3장 넘침/);
-  w('.fde/pitch-fit.json', { sha: sha(html), errors: [] });
+  w('.fde/pitch-fit.json', { sha: fitSha(html), errors: [] });
   w('pitch/script.md', renderScript(mk(), mkctx()));
+  assert.match(chk(), /presenter\.html 없음/);
+  w('pitch/presenter.html', renderPresenter(mk(), mkctx()));
   assert.equal(chk(), '');
   w('seed/o.csv', CSV + 'C,1,9\n');
   assert.match(chk(), /원천이 바뀜/);
@@ -356,11 +359,12 @@ test('PT-13 script.md: 장마다 말할 것·질문 대비·근거 칸, 렌더�
   fs.writeFileSync(path.join(dir, '.fde/pitch.json'), JSON.stringify(p));
   const html = renderSlides(p, mkctx());
   fs.writeFileSync(path.join(dir, 'pitch/index.html'), html);
-  fs.writeFileSync(path.join(dir, '.fde/pitch-fit.json'), JSON.stringify({ sha: sha(html), errors: [] }));
+  fs.writeFileSync(path.join(dir, '.fde/pitch-fit.json'), JSON.stringify({ sha: fitSha(html), errors: [] }));
   assert.match(checkPitch(dir).join('\n'), /script\.md 없음/);
   fs.writeFileSync(path.join(dir, 'pitch/script.md'), md.replace('매일', '가끔'));
   assert.match(checkPitch(dir).join('\n'), /script\.md.*다시 렌더/);
   fs.writeFileSync(path.join(dir, 'pitch/script.md'), md);
+  fs.writeFileSync(path.join(dir, 'pitch/presenter.html'), renderPresenter(p, mkctx()));
   assert.equal(checkPitch(dir).join('\n'), '');
   fs.rmSync(dir, { recursive: true });
 });

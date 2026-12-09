@@ -1,6 +1,6 @@
 ---
 name: fde-pitch
-description: 발표 슬라이드 HTML(pitch/index.html)과 대본(pitch/script.md)을 청중별 고정 틀로 만든다 — 고객사용(표지 → 회사 → 문제 → 해결 → 시연 → 마무리) · 내부 검토용(문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청). 디자인과 장당 분량은 렌더러가 강제하고 내용만 채운다. 읽는 메모는 만들지 않는다(fde-report). 트리거 — "/fde-pitch", "PT 만들어줘", "발표 자료", "슬라이드 만들어줘", "발표 슬라이드", "발표 자료 수정", "발표 슬라이드 수정", "PT 자료 수정".
+description: 발표 슬라이드 HTML(pitch/index.html)과 대본(pitch/script.md), 발표자 화면(pitch/presenter.html — 대본 도우미·청중 화면 열기·창 동기화)을 청중별 고정 틀로 만든다 — 고객사용(표지 → 회사 → 문제 → 해결 → 시연 → 마무리) · 내부 검토용(문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청). 디자인과 장당 분량은 렌더러가 강제하고 내용만 채운다. 읽는 메모는 만들지 않는다(fde-report). 트리거 — "/fde-pitch", "PT 만들어줘", "발표 자료", "슬라이드 만들어줘", "발표 슬라이드", "발표 자료 수정", "발표 슬라이드 수정", "PT 자료 수정".
 argument-hint: (선택) 청중 예: 고객사 운영팀장
 ---
 
@@ -89,7 +89,7 @@ node "$S/pitch.mjs" init <dir> customer   # 또는 internal
 ### 3. 렌더와 넘침 검사
 
 ```bash
-node "$S/pitch.mjs" <dir>        # pitch/index.html + pitch/script.md
+node "$S/pitch.mjs" <dir>        # pitch/index.html + pitch/script.md + pitch/presenter.html
 node "$S/pitch-fit.mjs" <dir>
 node "$S/pitch.mjs" check <dir>
 ```
@@ -136,12 +136,28 @@ node "$S/pitch.mjs" check <dir>
   ```
 - 글꼴이 다르면 줄바꿈도 달라진다. **발표할 컴퓨터에서 다시 돌린다.**
 
+### 발표자 화면 (PT-15~19)
+
+렌더하면 `pitch/presenter.html` 이 늘 함께 나온다. 따로 만들거나 손으로 고치지 않는다(`check` 가 다시 그려 비교한다).
+
+```bash
+node "$S/pitch-serve.mjs" <dir> [port]   # http://127.0.0.1:8790/ = 발표자 화면
+```
+
+- **왼쪽**은 덱(`index.html?embed`), **오른쪽**은 대본 도우미. 장을 넘기면 그 장의 말할 것이 말풍선으로 올라오고, 질문 대비·근거는 접혀 있다. 빠른 버튼: 이 장 질문 대비 · 다음 장 대본 · 전체 장 목록.
+- **청중 화면 열기**(O): 과제마다 이름이 다른 창 하나를 다시 쓴다. 같은 과제의 덱 창끼리는 같은 화면으로 넘어간다(BroadcastChannel, 없으면 localStorage). 채널·창 이름은 `pitch.json` 의 project·company·title 에서 만든다 — 따로 적지 않는다.
+- **질문**은 로그인된 `claude` CLI 가 서버가 `pitch.json` 에서 읽은 대본 안에서만 답한다(도구·MCP·세션 저장 없음, 임시 폴더, API 키는 환경에서도 뺀다). CLI 가 없거나 실패하면 화면 안 낱말 찾기로 대신한다.
+- **고친 대본은 `pitch.json` 에 바로 저장된다**(0004). 말풍선을 고치고 0.6초 멈추면 그 장 `notes`(자동 장은 `notesFor`)가 바뀌고 덱·대본·발표자 화면이 다시 그려진다. 말할 것에 내부 번호를 넣거나 비우면 저장되지 않는다(PT-13). 그사이 Claude 가 `pitch.json` 을 고쳤으면 저장을 거부하니 새로고침한다. 고치기 전 문장은 남지 않는다 — 리허설 전에 과제 폴더를 커밋해 두라고 사용자에게 말한다.
+- 대본만 고친 것은 넘침 검사를 다시 할 필요가 없다(넘침 기록은 대본을 빼고 잰다). 화면 글을 고치면 다시 `pitch-fit.mjs`.
+- 서버는 `127.0.0.1` 에서만 열리고, 다른 Host·Origin 이나 JSON 이 아닌 요청은 거부하며, `pitch/` 밖의 파일은 내주지 않는다. `file://` 로 열면 장 넘기기·낱말 찾기만 되고 저장·Claude 답은 되지 않는다.
+
 슬라이드는 ←/→ 로 넘긴다. 클릭 단계(`change`·`shots`)는 같은 쪽 번호로 한 화면씩 넘어간다. 주소의 `#n` 은 화면 순서다(클릭 단계 포함). N 은 대본, P 는 인쇄(PDF). 어느 화면에서나 1280×720 무대를 통째로 늘리고 줄이므로 배치가 같다.
 
 ### 4. 마무리
 
 사용자에게 다음을 알린다.
-- `pitch/index.html`·`pitch/script.md` 경로, 장 수, 틀(고객사용·내부 검토용)
+- `pitch/index.html`·`pitch/script.md`·`pitch/presenter.html` 경로, 장 수, 틀(고객사용·내부 검토용)
+- 발표 때 띄울 명령: `node "$S/pitch-serve.mjs" <dir>` → 발표자 화면에서 O 로 청중 화면
 - 요청 목록(ask·closing)
 - 자동으로 실린 위험 수(임시 결정·남은 위험)와 그 자리(내부 검토용은 위험 장, 고객사용은 대본의 "발표 전 숙지" 칸 — 발표 전에 읽어 두라고)
 - `추정` 숫자 — 화면에는 표시가 없으니 대본의 근거 칸에서 확인하고 말할 때 밝히라고

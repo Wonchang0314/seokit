@@ -56,7 +56,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | fde-decision | `decisions/NNNN-<slug>.md` → `.fde/decisions.json`(생성물) |
 | fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
 | fde-report | `report/<이름>/` — `card.md`(청중·의도·구조) · `v1.md, v2.md …`(옛 버전을 지우지 않음) · `review-N.md`(되말하기 · 차이 하나 · 고칠 것 하나) |
-| fde-pitch | `pitch/index.html` · `pitch/script.md` — 청중별 고정 틀(고객사용 · 내부 검토용)의 5초 슬라이드와 대본 |
+| fde-pitch | `pitch/index.html` · `pitch/script.md` · `pitch/presenter.html` — 청중별 고정 틀(고객사용 · 내부 검토용)의 5초 슬라이드와 대본, 발표자 화면(대본 도우미 · 청중 화면 열기 · 창 동기화, `pitch-serve.mjs` 로 띄움) |
 | fde | 지휘자 — 파일을 쓰지 않는다("진행" 뒤의 `spec.mjs done` 완료 표시만 예외) |
 | writing-tests | 테스트 쓰는 법(순서 · 잡는 고장 · 진짜 코드) — 테스트를 쓸 때 참고 |
 | writing-code | 코드 쓰는 법(범위 · 구조 · 근본 원인 · TypeScript · React) — 코드를 쓸 때 참고 |

@@ -2,7 +2,7 @@
 
 검사 규칙의 단일 출처는 `scripts/pitch.mjs` 다. 이 문서와 스크립트가 다르면 스크립트가 맞다. 값은 한국어, 키는 영어로 쓴다.
 `fde-pitch/1`·`/2`·`/3` 은 자동 변환하지 않고 거부한다. 빈 틀은 `node pitch.mjs init <dir> [customer|internal]` 로 만든다.
-렌더하면 `pitch/index.html`(화면)과 `pitch/script.md`(대본: 장마다 말할 것 · 질문 대비 · 근거)가 함께 생긴다.
+렌더하면 `pitch/index.html`(화면)과 `pitch/script.md`(대본: 장마다 말할 것 · 질문 대비 · 근거), `pitch/presenter.html`(발표자 화면)이 함께 생긴다. 발표자 화면에서 고친 대본은 이 파일의 `notes`·`notesFor` 에 바로 저장된다(docs/decisions/0004).
 
 ## .fde/pitch.json — 고객사용(`customer`)
 
@@ -102,4 +102,4 @@
 
 ## .fde/pitch-fit.json (`pitch-fit.mjs` 가 씀)
 
-`{ schema, sha, at, slides, errors, wrap }`. `wrap` 은 한국어 줄바꿈 점검 결과(문장 목록)로, `check` 를 막지 않고 알리기만 한다. headless Chrome 으로 화면마다 넘침·24px 미만 글자(머리말·쪽번호 제외)·겹침을 잰 결과. `sha` 가 지금 HTML 과 다르거나 `errors` 가 있으면 `pitch.mjs check` 가 실패한다. `check` 는 `pitch/script.md` 가 지금 원천으로 다시 뽑은 대본과 같은지도 본다. 글꼴이 다른 컴퓨터에서는 줄바꿈이 달라질 수 있으므로 **발표할 컴퓨터에서 다시 돌린다.**
+`{ schema, sha, at, slides, errors, wrap }`. `wrap` 은 한국어 줄바꿈 점검 결과(문장 목록)로, `check` 를 막지 않고 알리기만 한다. headless Chrome 으로 화면마다 넘침·24px 미만 글자(머리말·쪽번호 제외)·겹침을 잰 결과. `sha` 는 대본(`<aside class="notes">`)을 뺀 HTML 의 것이다(대본만 고치면 다시 잴 필요 없음). 그 `sha` 가 지금 HTML 과 다르거나 `errors` 가 있으면 `pitch.mjs check` 가 실패한다. `check` 는 `pitch/script.md`·`pitch/presenter.html` 이 지금 원천으로 다시 그린 것과 같은지도 본다. 글꼴이 다른 컴퓨터에서는 줄바꿈이 달라질 수 있으므로 **발표할 컴퓨터에서 다시 돌린다.**
