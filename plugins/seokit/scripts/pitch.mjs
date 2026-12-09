@@ -51,9 +51,15 @@ const QUOTE_MAX = 170; // 28px 여섯 줄에 들어가는 원문 글자 수
 
 const esc = (s) => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // `코드` 표기만 <code> 로 바꾼다(그 외 마크업 불허).
-const inline = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+// 뜻 덩어리 묶기(PT-14): "{{매출 전표}}" → 한 줄에서 갈리지 않는 <span class="nw">. 줄바꿈은 CSS(keep-all·balance)가 맡고,
+// CSS 가 모르는 뜻 덩어리만 문구에서 묶는다. 괄호는 화면·글자 수·대본에 나오지 않는다.
+const NW = /\{\{([^{}]+?)\}\}/g;
+const nw = (h) => h.replace(NW, '<span class="nw">$1</span>');
+export const plain = (s) => String(s ?? '').replace(NW, '$1');
+const text = (s) => nw(esc(s));
+const inline = (s) => nw(esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'));
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
-const len = (s) => [...String(s ?? '')].length;
+const len = (s) => [...plain(s)].length;
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
 const insideProject = (f) => filled(f) && !path.isAbsolute(f) && !/^[A-Za-z]:|^\\/.test(f) && !f.split(/[\\/]/).includes('..');
@@ -99,6 +105,13 @@ function sourceBook(p, { decisions }) {
   ]);
 }
 const SRC_HINT = 'sources 에 등록한 키(예: 00002)·결정 ID(D0001)·추정';
+
+function strayBraces(v, at = '', acc = []) {
+  if (typeof v === 'string') { if (/\{\{|\}\}/.test(v.replace(NW, ''))) acc.push(at || '(최상위)'); }
+  else if (Array.isArray(v)) v.forEach((x, i) => strayBraces(x, `${at}[${i}]`, acc));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) strayBraces(x, at ? `${at}.${k}` : k, acc);
+  return acc;
+}
 
 function todos(v, at = '', acc = []) {
   if (typeof v === 'string') { if (v.includes(TODO)) acc.push(at || '(최상위)'); }
@@ -301,6 +314,7 @@ export function validatePitch(p, ctx) {
   const left = todos(p);
   if (left.length) return [`아직 채우지 않은 칸 ${left.length}개 ("${TODO}"): ${left.slice(0, 8).join(', ')}${left.length > 8 ? ' …' : ''}`];
   for (const k of ['title', 'audience']) if (!filled(p?.[k])) e.push(`${k} 없음`);
+  for (const at of strayBraces(p)) e.push(`${at} — 뜻 덩어리 묶기 {{ }} 의 짝이 맞지 않음 (예: "{{매출 전표}} 생성")`);
   const F = FRAMES[p?.frame];
   if (!F) return [...e, `frame 은 customer|internal — 청중이 고객사면 customer(표지 → 회사 → 문제 → 해결 → 시연 → 마무리), 내부 검토면 internal`];
   if (p.frame === 'customer') {
@@ -498,7 +512,7 @@ body{color:var(--ink);font:400 26px/1.4 "Pretendard","Apple SD Gothic Neo","Noto
 .top,.foot{display:flex;justify-content:space-between;align-items:center;gap:24px;flex:none}
 .small{font-size:16px;line-height:1.35;color:var(--sub)}
 .top{height:32px}.sec{color:var(--sub)}.brand{font-weight:700;color:var(--sub);font-size:20px}.brand img{height:30px;display:block}
-.slide h1{font-size:40px;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:14px 0 0;flex:none}
+.slide h1{font-size:40px;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:14px 0 0;flex:none;text-wrap:balance}
 .slide h1.long{font-size:32px}.slide h1.cover{font-size:60px;margin-top:180px;letter-spacing:-.02em}
 .proj{font-weight:700;color:var(--accent)}.subtitle{font-size:32px;color:var(--sub);margin:0}.date{font-size:24px;color:var(--sub);margin:0}
 .main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:28px;padding:16px 0}
@@ -547,6 +561,10 @@ blockquote{margin:0;font-size:28px;line-height:1.5;white-space:pre-wrap;backgrou
 .notes{display:none;position:absolute;inset:auto 0 0 0;background:var(--ink);color:#fff;font-size:20px;padding:20px 72px;max-height:60%;overflow:auto;white-space:pre-wrap}.notes h4{margin:12px 0 4px;font-size:16px;color:var(--mute)}.notes h4:first-child{margin-top:0}
 body.show-notes .notes{display:block}
 .hud{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:var(--sub);pointer-events:none;animation:hud 5s forwards}@keyframes hud{0%,80%{opacity:1}100%{opacity:0}}
+/* 줄바꿈(PT-14): keep-all 은 어절 중간을 막고, balance 는 자투리 줄을 줄인다. 뜻 덩어리는 문구의 {{ }} → .nw 로 */
+.subtitle,.body,.num span,.pain .big span,.gl,.cn,.cb,.ca,.cs b,.cs s,.node,.why,.choice,.step .do,.step .see,.ask b,.risk p{text-wrap:balance}
+blockquote{text-wrap-style:pretty}
+.nw{white-space:nowrap}
 @media print{@page{size:1280px 720px;margin:0}html,body{height:auto;background:#fff;overflow:visible;-webkit-print-color-adjust:exact;print-color-adjust:exact}.deck{position:static;transform:none!important;height:auto}.slide{display:flex!important;break-after:page}.slide:last-of-type{break-after:auto}.hud,.notes{display:none!important}}
 `;
 
@@ -562,7 +580,7 @@ function renderVisual(v, ctx, src) {
         val = fmt(r.value, it.scale);
         src.push(dataSrc(it.data, r));
       } else src.push(it.source === '추정' ? `추정 — "${it.text}${it.unit ?? ''}"(${it.label}) 은 출처 문장에 없는 값. 말할 때 추정이라고 밝힌다` : it.source);
-      return `<div class="num"><b${numClass(val, it.unit, v.items.length)}>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b><span>${esc(it.label)}</span></div>`;
+      return `<div class="num"><b${numClass(val, it.unit, v.items.length)}>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b><span>${text(it.label)}</span></div>`;
     }).join('')}</div>`;
   }
   if (v.type === 'change') return changeSummary(v);
@@ -579,8 +597,8 @@ function renderVisual(v, ctx, src) {
       val = fmt(r.value, it.scale);
       src.push(dataSrc(it.data, r));
     } else src.push(it.source === '추정' ? `추정 — "${it.text}${it.unit ?? ''}" 은 출처 문장에 없는 값. 말할 때 추정이라고 밝힌다` : it.source);
-    const groups = v.strip.map((g) => `<div class="grp${g.pain ? ' hot' : ''}" style="flex:${g.count}"><div class="cells">${Array.from({ length: g.count }, () => `<div class="cell${g.pain ? ' hot' : ''}"></div>`).join('')}</div><div class="gl">${esc(g.label)}</div></div>`).join('');
-    return `<div class="pain"><div class="big"><b>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b>${it.label ? `<span>${esc(it.label)}</span>` : ''}</div><div class="strip">${groups}</div></div>`;
+    const groups = v.strip.map((g) => `<div class="grp${g.pain ? ' hot' : ''}" style="flex:${g.count}"><div class="cells">${Array.from({ length: g.count }, () => `<div class="cell${g.pain ? ' hot' : ''}"></div>`).join('')}</div><div class="gl">${text(g.label)}</div></div>`).join('');
+    return `<div class="pain"><div class="big"><b>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b>${it.label ? `<span>${text(it.label)}</span>` : ''}</div><div class="strip">${groups}</div></div>`;
   }
   if (v.type === 'bar') {
     const r = compute(v.data, ctx.readFile);
@@ -620,12 +638,12 @@ ${[...ends, ...(pkX ? [pk] : [])].map((i) => `<text class="ax" x="${x(i).toFixed
   const cols = v.nodes.map((_, i) => (i ? '56px 1fr' : '1fr')).join(' ');
   const col = b ? 2 * b.after + 2 : 0;
   const reach = b ? Math.min(col - 1, 2 * n - 1 - col, 2) : 0;
-  return `<div class="flow" style="grid-template-columns:${cols}">${v.nodes.map((x, i) => `${i ? (b && i === b.after + 1 ? '<div class="arr x">✕</div>' : '<div class="arr">→</div>') : ''}<div class="node${b && i > b.after ? ' off' : ''}">${esc(x.label)}</div>`).join('')}${b ? `<div class="why" style="grid-row:2;grid-column:${col - reach} / ${col + reach + 1}">차단: ${esc(b.reason)}</div>` : ''}</div>`;
+  return `<div class="flow" style="grid-template-columns:${cols}">${v.nodes.map((x, i) => `${i ? (b && i === b.after + 1 ? '<div class="arr x">✕</div>' : '<div class="arr">→</div>') : ''}<div class="node${b && i > b.after ? ' off' : ''}">${text(x.label)}</div>`).join('')}${b ? `<div class="why" style="grid-row:2;grid-column:${col - reach} / ${col + reach + 1}">차단: ${text(b.reason)}</div>` : ''}</div>`;
 }
 
 // 전후 비교: 단계 하나(클릭마다)와 전체 흐름(마지막). 전체 흐름의 회색 취소선은 정리 화면의 예외(기준 §2)
-const changeStep = (x) => `<div class="chg"><div class="cn">${esc(x.name)}</div><div class="cb"><s>${esc(x.before)}</s></div><div class="cd">↓</div><div class="ca">${esc(x.after)}</div></div>`;
-const changeSummary = (v) => `<div class="chgall" style="grid-template-columns:${v.steps.map((_, i) => (i ? '40px 1fr' : '1fr')).join(' ')}">${v.steps.map((x, i) => `${i ? '<div class="ar">→</div>' : ''}<div class="cs"><b>${esc(x.name)}</b><s>${esc(x.before)}</s></div>`).join('')}</div>`;
+const changeStep = (x) => `<div class="chg"><div class="cn">${text(x.name)}</div><div class="cb"><s>${text(x.before)}</s></div><div class="cd">↓</div><div class="ca">${text(x.after)}</div></div>`;
+const changeSummary = (v) => `<div class="chgall" style="grid-template-columns:${v.steps.map((_, i) => (i ? '40px 1fr' : '1fr')).join(' ')}">${v.steps.map((x, i) => `${i ? '<div class="ar">→</div>' : ''}<div class="cs"><b>${text(x.name)}</b><s>${text(x.before)}</s></div>`).join('')}</div>`;
 
 // 칸 너비에 맞춰 글자 크기를 고른다(한글은 숫자보다 넓다).
 const numClass = (val, unit, n) => {
@@ -657,7 +675,7 @@ function slideParts(s, ctx) {
     src.push('결정 기록·risks 에서 자동 — 발표자가 뺄 수 없다');
   }
   if (s.view === 'risk-items') {
-    main = `<div class="rows">${s.items.map((x) => `<div class="risk"><div><span class="tag${x.tag === '임시' ? ' bad' : ''}">${x.tag} ${esc(x.id)}</span></div><div><p class="t">${esc(x.text)}</p>${x.sub ? `<p class="s">${esc(x.sub)}</p>` : ''}${x.plan ? `<p class="s">대안: ${inline(x.plan)}</p>` : ''}</div></div>`).join('')}</div>`;
+    main = `<div class="rows">${s.items.map((x) => `<div class="risk"><div><span class="tag${x.tag === '임시' ? ' bad' : ''}">${x.tag} ${esc(x.id)}</span></div><div><p class="t">${text(x.text)}</p>${x.sub ? `<p class="s">${esc(x.sub)}</p>` : ''}${x.plan ? `<p class="s">대안: ${inline(x.plan)}</p>` : ''}</div></div>`).join('')}</div>`;
     src.push('자동 — 발표자가 뺄 수 없다');
   }
   if (s.view === 'ask') main = `<div class="rows">${s.asks.map((a) => `<div class="ask"><b>${inline(a.what)}</b><span>${esc(a.who)} · ${esc(a.deadline)}까지</span></div>`).join('')}</div>`;
@@ -718,6 +736,7 @@ const framesOf = (s, ctx) => (s.view === 'visual' && s.visual.type === 'change' 
 export function screenText(s, ctx) {
   ctx = withBook({}, ctx);
   const html = framesOf(s, ctx).map((m) => m ?? slideParts(s, ctx).main).join('<br>')
+    .replace(/<span class="nw">([^<]*)<\/span>/g, '$1')
     .replace(/<style>[\s\S]*?<\/style>|<title>[\s\S]*?<\/title>/g, '')
     .replace(/<img alt="([^"]*)"[^>]*>/g, ' · [로고 $1] · ').replace(/<s>([^<]*)<\/s>/g, ' · ~~$1~~ · ').replace(/<div class="shot"/g, ' · [시연 화면 캡처] · <div');
   return unesc(html.replace(/<\/?(i|code)>/g, '').replace(/<[^>]+>/g, ' · ')).split(' · ').map((x) => x.trim()).filter(Boolean).join(' · ');
@@ -725,7 +744,7 @@ export function screenText(s, ctx) {
 export function deckScreen(p, ctx) {
   ctx = withBook(p, ctx);
   const d = buildDeck(p, ctx);
-  return d.body.map((s, i) => ({ n: i + 1, title: s.title, text: screenText(s, ctx) }));
+  return d.body.map((s, i) => ({ n: i + 1, title: plain(s.title), text: screenText(s, ctx) }));
 }
 
 // 화면에 없는 결정(과 고객사용 틀이면 위험)을 발표자가 숙지하고 말로 전하도록 대본 끝에 모은다. 뺄 수 없다
@@ -752,10 +771,10 @@ export function renderScript(p, ctx) {
   ctx = withBook(p, ctx);
   const d = buildDeck(p, ctx);
   const all = d.body.map((s, i) => [`${i + 1}`, s]);
-  const out = [`# 대본 — ${p.title}`, '', `청중: ${p.audience ?? ''}`, ''];
+  const out = [`# 대본 — ${plain(p.title)}`, '', `청중: ${p.audience ?? ''}`, ''];
   for (const [n, s] of all) {
     const sp = scriptParts(s, ctx);
-    out.push(`## ${n}. ${s.title}`, '', '### 말할 것', '', sp.say || '(없음)', '');
+    out.push(`## ${n}. ${plain(s.title)}`, '', '### 말할 것', '', sp.say || '(없음)', '');
     if (sp.qa.length) out.push('### 질문 대비', '', ...sp.qa.map((x) => `- ${x}`), '');
     if (sp.basis.length) out.push('### 근거', '', ...sp.basis.map((x) => `- ${x}`), '');
   }
@@ -774,7 +793,7 @@ export function renderSlides(p, ctx) {
   const html = list.map(([s, label, m], i) => renderSlide(s, i, label, ctx, brandHtml, m)).join('\n');
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(p.title)}</title><style>${css(b)}</style></head>
+<title>${esc(plain(p.title))}</title><style>${css(b)}</style></head>
 <body><main class="deck">
 ${html}
 </main>
@@ -910,6 +929,9 @@ function main() {
       process.exit(1);
     }
     console.log('PT 확인 통과: 지금 원천으로 그린 HTML 이고 넘침 검사도 통과했다');
+    // 줄바꿈 점검은 막지 않고 알린다(PT-14) — 남은 것은 고치거나 사용자에게 이유를 말한다
+    const wrap = JSON.parse(fs.readFileSync(path.join(dir, '.fde', 'pitch-fit.json'), 'utf8')).wrap ?? [];
+    if (wrap.length) console.log(`줄바꿈 점검 남은 것 ${wrap.length}건 (막지 않음):\n${wrap.map((x) => `  - ${x}`).join('\n')}`);
     return;
   }
   if (!fs.existsSync(pp)) {

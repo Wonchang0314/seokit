@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, sha, BODY_SLIDE_MAX } from './pitch.mjs';
+import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, sha, BODY_SLIDE_MAX, TITLE_MAX as TITLE_MAX_FOR_TEST } from './pitch.mjs';
 import { parseCsv, compute } from './pitch-data.mjs';
-import { judgeFit } from './pitch-fit.mjs';
+import { judgeFit, judgeWrap, measureHtml, findChrome } from './pitch-fit.mjs';
 import { pitchPacket } from './report.mjs';
 
 const dec = (id, why = '발주 파일이 나간 뒤에는 되돌릴 수 없다.') => ({
@@ -579,4 +579,78 @@ test('PT-10 시연 검사: png 만, 포커스 1~2곳(셋 이상이면 가장 중
   const both = shotDeck([{ image: 'shots/a.png', focus: [f] }]);
   both.slides[3].steps = [{ do: 'a', see: 'b' }, { do: 'c', see: 'd' }];
   assert.match(errs(both, shotCtx()), /steps 와 shots 중 하나만/);
+});
+
+// ── PT-14 한국어 줄바꿈 품질 ───────────────────────────────────────────
+// 줄 하나 = { t: 글자, w: 폭(px) }. 블록 = 여러 줄인 글 상자 하나
+const blk = (lines, o = {}) => ({ n: 3, tag: 'H1', cls: '', align: 'start', lines: lines.map(([t, w]) => ({ t, w })), ...o });
+const rules = (b) => judgeWrap([b]).map((x) => x.rule);
+
+test('PT-14 기본 CSS: keep-all 유지, 제목·짧은 설명은 balance, 긴 인용은 pretty, .nw 는 nowrap', () => {
+  const html = renderSlides(mk(), mkctx());
+  assert.match(html, /word-break:keep-all/);
+  assert.match(html, /\.slide h1[^{]*\{[^}]*text-wrap:balance/);
+  for (const sel of ['.body', '.subtitle', '.num span', '.gl', '.ca', '.node', '.ask b']) assert.ok(html.match(/<style>[\s\S]*<\/style>/)[0].split('}').some((r) => r.includes(sel) && r.includes('text-wrap:balance')), `${sel} 에 balance 없음`);
+  assert.match(html, /blockquote\{[^}]*text-wrap-style:pretty/);
+  assert.match(html, /\.nw\{white-space:nowrap\}/);
+});
+
+test('PT-14 {{ }} 로 묶은 뜻 덩어리는 span.nw 로 그리고, 글자 수·대본·독자 꾸러미에는 괄호가 없다', () => {
+  const p = mk();
+  p.slides[0].title = '정산 금액 일치 시 {{매출 전표}} 생성';
+  p.slides[2].steps[0].see = '{{관리번호 10003}} 부여';
+  assert.equal(errs(p), '');
+  const html = renderSlides(p, mkctx());
+  assert.match(html, /<h1>정산 금액 일치 시 <span class="nw">매출 전표<\/span> 생성<\/h1>/);
+  assert.match(html, /<span class="nw">관리번호 10003<\/span> 부여/);
+  assert.doesNotMatch(renderScript(p, mkctx()), /\{\{|\}\}/);
+  const t = '가'.repeat(TITLE_MAX_FOR_TEST - 4);
+  p.slides[0].title = `{{${t.slice(0, 4)}}}${t.slice(4)}`; // 괄호 4자를 빼면 딱 상한
+  assert.doesNotMatch(errs(p), /제목 \d+자/);
+});
+
+test('PT-14 {{ 와 }} 의 짝이 맞지 않으면 거부', () => {
+  const p = mk();
+  p.slides[0].title = '정산 금액 일치 시 {{매출 전표 생성';
+  assert.match(errs(p), /\{\{ \}\}/);
+});
+
+test('PT-14 자투리 줄: 마지막 줄이 한 어절·한글 3음절 이하·가장 긴 줄의 25% 미만이면 위반', () => {
+  assert.ok(rules(blk([['발주서는 공급처 양식으로 생성, 송장은 주문에 1회', 1000], ['입력', 60]])).includes('자투리 줄'));
+  assert.ok(rules(blk([['원주문 이력: 수집부터 매출 전표까지', 900], ['기록', 60]])).includes('자투리 줄'));
+  assert.ok(rules(blk([['아주 긴 첫 줄입니다 정말로 깁니다', 1000], ['짧은 둘째 줄', 200]])).includes('자투리 줄'));
+  assert.deepEqual(rules(blk([['원주문 이력: 수집부터', 500], ['매출 전표까지 기록', 450]])), []);
+});
+
+test('PT-14 숫자와 그 뒤 말이 갈리면 위반 — "관리번호 10003 / 부여", "17 / 번"', () => {
+  assert.ok(rules(blk([['쿠팡 주문번호 유지, 관리번호 10003', 900], ['부여', 60]])).includes('숫자 떨어짐'));
+  assert.ok(rules(blk([['같은 숫자를 하루에 17', 600], ['번 다시 적습니다', 400]])).includes('숫자 떨어짐'));
+  assert.ok(!rules(blk([['쿠팡 주문번호 유지,', 480], ['관리번호 10003 부여', 500]])).includes('숫자 떨어짐'));
+});
+
+test('PT-14 금칙: 가운뎃점·화살표·닫는 괄호는 줄 맨 앞, 여는 괄호는 줄 맨 끝에 오면 위반(klreq 7.1.2/7.1.3)', () => {
+  for (const [a, b] of [['주문 수집', '· 상품 연결'], ['주문 수집', '→ 발주'], ['상품 연결 (처음 보는', ') 상품만'], ['상품 연결 (', '처음 보는 상품만']]) {
+    assert.ok(rules(blk([[a, 500], [b, 480]])).includes('금칙'), `${a} / ${b}`);
+  }
+});
+
+test('PT-14 2~3줄 제목은 가장 짧은 줄이 가장 긴 줄의 0.6 미만이면 경고, 3줄 이상 가운데 정렬도 경고', () => {
+  const r = judgeWrap([blk([['채널 주문 자동 수집, 상품 연결은', 800], ['처음 보는 상품만', 400]])]);
+  assert.deepEqual(r.map((x) => [x.rule, x.level]), [['줄 길이', '경고']]);
+  assert.deepEqual(rules(blk([['채널 주문 자동 수집, 상품 연결은', 800], ['처음 보는 상품만', 400]], { tag: 'DIV' })), []); // 제목만
+  const c = judgeWrap([blk([['첫 줄은 이만큼', 500], ['둘째 줄도 이만큼', 520], ['셋째 줄 이만큼', 480]], { tag: 'DIV', align: 'center' })]);
+  assert.deepEqual(c.map((x) => [x.rule, x.level]), [['가운데 정렬', '경고']]);
+});
+
+test('PT-14 실측: 덱을 그려 줄을 나누고 위반을 낸다 — 같은 줄의 작은 글자는 한 줄로 센다', { skip: !findChrome() && 'Chrome 없음' }, async () => {
+  const p = mk();
+  // 렌더러는 검증 없이 그리므로 두 줄이 되도록 일부러 긴 제목을 쓴다
+  p.slides[0].title = '담당자는 쿠팡 주문 한 건마다 같은 숫자를 엑셀과 송장과 정산표에 다시 적고 또 확인합니다';
+  const html = renderSlides(p, mkctx()).replace('</h1>', ' <small style="font-size:16px">작게</small></h1>');
+  const r = await measureHtml(html);
+  const h1 = r.flatMap((s) => s.wrap).find((b) => b.tag === 'H1');
+  assert.ok(h1, '여러 줄 제목을 찾지 못함');
+  assert.ok(h1.lines.every((l) => l.w > 0));
+  assert.ok(h1.lines.some((l) => l.t.includes('확인합니다') && l.t.includes('작게')), `작은 글자가 따로 한 줄로 잡혔다: ${JSON.stringify(h1.lines)}`);
+  assert.equal(h1.lines.length, new Set(h1.lines.map((l) => l.t)).size);
 });

@@ -87,7 +87,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | `pitch.mjs` | 슬라이드 `init <dir> [customer\|internal]`(빈 틀) · 검증 → `pitch/index.html` + `pitch/script.md` · `check` |
 | `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |
 | `report.mjs` | 보고 메모 `new` · `check`(형식) · `reader`(독자 꾸러미, `--pitch` 는 슬라이드 제목과 화면 글) · `review` · `next` |
-| `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
+| `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 + 한국어 줄바꿈 점검(자투리 줄·숫자 떨어짐·금칙 등, 알리기만) |
 
 규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`, `references/report-standard.md`(보고 기준 — fde-report·fde-pitch 공통).
 
