@@ -22,7 +22,7 @@
     { "kind": "problem", "title": "…",
       "visual": { "type": "pain",
         "number": { "text": "×5", "source": "00002" },                     // 하나. label 은 선택(제목이 이미 말하면 뺀다). data 로 CSV 계산도 된다
-        "strip": [{ "label": "가져오기", "count": 1 }, { "label": "다시 적기", "count": 5, "pain": true }] } },   // 2~4묶음, 이름 8자, 칸 모두 10개 이하. pain 묶음과 아닌 묶음이 모두 있어야
+        "strip": [{ "label": "가져오기", "count": 1 }, { "label": "다시 적기", "count": 5, "pain": true }] } },   // 2~4묶음, 이름 8자, 칸 모두 10개 이하. pain 묶음과 아닌 묶음이 모두 있어야. count 는 칸 수 — 크기만 보여 주는 그림이라 출처를 대조하지 않는다
     { "kind": "solution", "title": "…",
       "visual": { "type": "change", "steps": [                             // 1~5단계. 클릭마다 한 단계 + 마지막에 전체 흐름
         { "name": "주문 자동 수집(10자 — 고객이 얻는 것)", "before": "예전 방식 18자(취소선)", "after": "새 방식 18자" } ] } },   // 지금/이제 라벨 금지
