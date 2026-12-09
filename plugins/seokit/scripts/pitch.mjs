@@ -5,8 +5,10 @@
 //   node pitch.mjs       <projectDir>   # 검사 → pitch/index.html
 //   node pitch.mjs check <projectDir>   # 지금 원천으로 다시 그린 HTML 과 같고 넘침 검사를 통과했나
 //
-// 어떤 과제든 같은 모양이 나온다: 1280×720 고정 무대, 순서 고정(문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청),
-// 5초 기준(한 장 = 결론 제목 1개 + 시각 요소 1개 + 본문 40자 이내). 넘으면 렌더를 거부한다.
+// 어떤 과제든 같은 모양이 나온다: 1280×720 고정 무대, 청중별 고정 순서(frame — docs/decisions/0001)
+//   customer: 표지 → 회사 → 문제 → 해결 → 시연 → 마무리 (부록 없음 — 결정·위험은 대본의 "발표 전 숙지" 칸)
+//   internal: 문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청
+// 5초 기준(한 장 = 결론 제목 1개 + 시각 요소 1개, 설명 없음). 설명·출처·추정 표시는 대본(pitch/script.md)으로 간다.
 // 모델이 쓰는 것: 문제·근거·데모·검증·요청 장의 문장과 시각 요소, 출처 목록(sources), 남은 위험(risks).
 // 렌더러가 직접 만드는 것(모델이 쓰거나 뺄 수 없음):
 //   - 결정 장: decisions/*.md 의 사용자 문장(> 인용)을 한 글자도 바꾸지 않고 결정당 1장
@@ -19,18 +21,31 @@ import { createHash } from 'node:crypto';
 import { loadDecisions } from './decisions.mjs';
 import { compute, fmt, isScale } from './pitch-data.mjs';
 
-export const SCHEMA = 'fde-pitch/3';
-export const SLIDE_ORDER = ['problem', 'evidence', 'decision', 'demo', 'verify', 'risk', 'ask'];
-const KIND_LABEL = { problem: '문제', evidence: '근거', decision: '결정', demo: '데모', verify: '검증', risk: '위험', ask: '요청' };
-const AUTHORED = ['problem', 'evidence', 'demo', 'verify', 'ask'];
-const REQUIRED = ['problem', 'ask'];
+export const SCHEMA = 'fde-pitch/4';
+// 청중에 따라 틀을 고른다(docs/decisions/0001). 장 종류 이름은 검사 안내에만 쓰고 화면에는 붙이지 않는다(기준 §2·§6).
+const KIND_LABEL = { cover: '표지', company: '회사', problem: '문제', evidence: '근거', solution: '해결', decision: '결정', demo: '시연', verify: '검증', risk: '위험', ask: '요청', closing: '마무리' };
+export const FRAMES = {
+  // 고객사 청중: 표지(자동) → 회사 → 문제 → 해결 → 시연 → 마무리. 부록 없음 — 결정·위험은 대본의 "발표 전 숙지" 칸(docs/decisions/0002)
+  customer: { name: '고객사용', order: ['company', 'problem', 'solution', 'demo', 'closing'], required: ['problem', 'closing'],
+    wrong: { evidence: '근거는 회사·문제 장 대본(notes)과 질문 대비로', ask: '요청은 마무리(closing) 장의 asks 로', verify: '검증 결과는 그 장의 notes.qa(질문 대비)로' } },
+  // 내부 검토: 문제 → 근거 → 결정(자동) → 데모 → 검증 → 위험(자동) → 요청
+  internal: { name: '내부 검토용', order: ['problem', 'evidence', 'decision', 'demo', 'verify', 'risk', 'ask'], required: ['problem', 'ask'],
+    wrong: { company: 'frame: customer 로 바꾸거나 이 장을 지울 것', solution: 'frame: customer 로 바꾸거나 근거(evidence) 장으로', closing: '요청(ask) 장으로' } },
+};
+export const SLIDE_ORDER = FRAMES.internal.order;
+const VISUAL_KINDS = ['company', 'problem', 'evidence', 'solution', 'verify'];
+export const PROJECT_MAX = 24;
+export const SUBTITLE_MAX = 20;
 export const BODY_SLIDE_MAX = 15;
 export const BODY_MAX = 40;
 export const TITLE_MIN = 8;
 export const TITLE_MAX = 32;
 export const RISK_MAX = 60;
-export const VISUALS = ['number', 'bar', 'line', 'flow'];
+export const VISUALS = ['number', 'bar', 'line', 'flow', 'pain', 'change', 'logos'];
+export const STRIP_CELLS = 10;
 export const TODO = '(채울 것)';
+export const BODY_REASONS = ['그림 읽기', '정리 화면']; // 기준 §2: 설명은 기본으로 넣지 않는다. 이 둘일 때만
+export const SECTION_MAX = 20;
 const PER_SLIDE = 3;
 const QUOTE_MAX = 170; // 28px 여섯 줄에 들어가는 원문 글자 수
 
@@ -92,6 +107,88 @@ function todos(v, at = '', acc = []) {
   return acc;
 }
 
+// ── 로고: brand.json 의 회사 로고(logo)와 채널 로고 세트(channels). 확인한 로고만 쓴다(기준 §7) ─────
+const logoSet = (brand) => new Map([
+  ...(brand?.logo ? [[brand.name, { logo: brand.logo }]] : []),
+  ...(brand?.channels ?? []).map((c) => [c?.name, c]),
+]);
+const imgSrc = (file, buf) => `data:image/${/\.svg$/i.test(file) ? 'svg+xml' : 'png'};base64,${buf.toString('base64')}`;
+
+// ── 시연 캡처: 화면 전체를 그대로 보이고, 포커스 자리만 밝게 + 그 자리를 확대한 돋보기 카드(기준 §8) ─────
+export const SHOT_MAX = 6;
+export const FOCUS_MAX = 2;
+export function pngSize(buf) {
+  if (!buf || buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47 || buf.toString('latin1', 12, 16) !== 'IHDR') return null;
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+}
+function checkShots(shots, at, ctx) {
+  const e = [];
+  if (!Array.isArray(shots) || shots.length < 1 || shots.length > SHOT_MAX) return [`${at} shots 는 1~${SHOT_MAX}장 — 캡처마다 클릭 한 번`];
+  shots.forEach((sh, i) => {
+    const w = `${at}.shots[${i}]`;
+    if (!insideProject(sh?.image) || !/\.png$/i.test(sh.image)) e.push(`${w}.image 는 과제 폴더 안의 png 상대 경로`);
+    else if (!ctx.readFile?.(sh.image)) e.push(`${w} 캡처 파일 없음: ${sh.image}`);
+    else if (!pngSize(ctx.readFile(sh.image))) e.push(`${w} png 로 읽을 수 없음: ${sh.image}`);
+    const fs_ = sh?.focus ?? [];
+    if (fs_.length < 1) e.push(`${w}.focus 1곳 이상 — 확대해 보여 줄 자리`);
+    if (fs_.length > FOCUS_MAX) e.push(`${w}.focus ${fs_.length}곳 — 카드가 작아진다. 가장 중요한 자리만(${FOCUS_MAX}곳까지), 나머지는 캡처를 나눌 것`);
+    fs_.forEach((r, j) => {
+      const ok = ['x', 'y', 'w', 'h'].every((k) => typeof r?.[k] === 'number' && r[k] >= 0 && r[k] <= 1) && r.w > 0 && r.h > 0;
+      if (!ok) e.push(`${w}.focus[${j}] 는 { x, y, w, h } — 화면 크기에 대한 비율(0~1)`);
+      else if (r.x + r.w > 1.0001 || r.y + r.h > 1.0001) e.push(`${w}.focus[${j}] 가 화면 밖으로 나간다`);
+    });
+  });
+  return e;
+}
+const SHOT_W = 1136;
+const SHOT_H = 480;
+const LENS_W = 400;
+const LENS_H = 180;
+function shotHtml(sh, ctx) {
+  const buf = ctx.readFile(sh.image);
+  const { w: iw, h: ih } = pngSize(buf);
+  const k = Math.min(SHOT_W / iw, SHOT_H / ih);
+  const [W, H] = [Math.round(iw * k), Math.round(ih * k)];
+  const id = sha(sh.image).slice(0, 10);
+  const holes = sh.focus.map((r) => `M${r.x} ${r.y}h${r.w}v${r.h}h${-r.w}z`).join('');
+  const parts = sh.focus.map((r) => {
+    const [fw, fh] = [r.w * W, r.h * H];
+    let cw = Math.min(LENS_W, W - 32);
+    let ch = (cw * fh) / fw;
+    if (ch > LENS_H) { ch = LENS_H; cw = (ch * fw) / fh; }
+    const z = cw / fw;
+    const below = r.y + r.h / 2 < 0.5;
+    const cx = (r.x + r.w / 2) * W;
+    const left = Math.max(16, Math.min(W - cw - 16, cx - cw / 2));
+    const top = below ? H - ch - 16 : 16;
+    const [x1, y1] = [cx, below ? (r.y + r.h) * H : r.y * H];
+    const [x2, y2] = [left + cw / 2, below ? top : top + ch];
+    const n = (v) => v.toFixed(1);
+    return {
+      lens: `<div class="lens ${below ? 'below' : 'above'}" data-s="${id}" style="left:${n(left)}px;top:${n(top)}px;width:${n(cw)}px;height:${n(ch)}px;background-size:${n(W * z)}px ${n(H * z)}px;background-position:${n(-r.x * W * z)}px ${n(-r.y * H * z)}px"></div>`,
+      line: `<line class="lead" x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>`,
+      ring: `<rect x="${n(r.x * W)}" y="${n(r.y * H)}" width="${n(fw)}" height="${n(fh)}" fill="none" stroke="#fff" stroke-width="3" rx="4"/>`,
+    };
+  });
+  return `<style>[data-s="${id}"]{background-image:url(${imgSrc(sh.image, buf)})}</style><div class="shot" style="width:${W}px;height:${H}px"><div class="shot-img" data-s="${id}" role="img" aria-label="시연 화면" style="background-size:100% 100%"></div><svg class="dimmer" viewBox="0 0 1 1" preserveAspectRatio="none"><path class="dim" fill-rule="evenodd" d="M0 0h1v1h-1z${holes}"/></svg><svg class="leads" viewBox="0 0 ${W} ${H}">${parts.map((x) => x.ring + x.line).join('')}</svg>${parts.map((x) => x.lens).join('')}</div>`;
+}
+
+// ── 대본 칸: { say: 말할 것, qa: [질문 대비], basis: [근거 덧붙임] } ──────────────
+// 근거는 렌더러가 sources·CSV·결정 기록에서 채우고, basis 는 그 밖에 덧붙일 것만. 내부 번호는 질문 대비에서만(기준 §3).
+const INTERNAL_ID = /(?<![A-Za-z0-9])([DT]\d{4,})(?![0-9])/;
+function checkNotes(n, at) {
+  if (n == null) return [];
+  if (typeof n !== 'object' || Array.isArray(n)) return [`${at} notes 는 { say, qa, basis } — say: 말할 것, qa: 질문 대비 목록, basis: 근거 덧붙임 목록`];
+  const e = [];
+  if (!filled(n.say)) e.push(`${at} notes.say(말할 것) 없음`);
+  else {
+    const m = INTERNAL_ID.exec(n.say);
+    if (m) e.push(`${at} notes.say 에 내부 번호 ${m[1]} — 말할 것은 청중의 말로("고객사 자료에 따르면"), 번호는 qa(질문 대비)에`);
+  }
+  for (const k of ['qa', 'basis']) if (n[k] != null && (!Array.isArray(n[k]) || !n[k].every(filled))) e.push(`${at} notes.${k} 는 문자열 목록`);
+  return e;
+}
+
 // ── 시각 요소 검사 ─────────────────────────────────────────────────────
 function checkVisual(v, at, ctx, book) {
   const e = [];
@@ -110,29 +207,61 @@ function checkVisual(v, at, ctx, book) {
   if (!VISUALS.includes(v?.type)) return [`${at} visual.type 은 ${VISUALS.join('|')}`];
   if (!isScale(v.scale)) e.push(`${at} visual.scale 은 만|억`);
   if (len(v.unit) > 4) e.push(`${at} visual.unit 4자 이하`);
+  // 큰 숫자 하나: CSV 계산(data) 또는 출처 문장에 있는 숫자(text + source). 출처가 없으면 source: '추정'
+  const numItem = (it, w, { labelOptional = false } = {}) => {
+    if (labelOptional ? it?.label != null && (!filled(it.label) || len(it.label) > 12) : !filled(it?.label) || len(it.label) > 12) e.push(`${w} label 은 1~12자`);
+    if (len(it?.unit) > 4) e.push(`${w} unit 4자 이하`);
+    if (!isScale(it?.scale)) e.push(`${w} scale 은 만|억`);
+    if (it?.data && it.text != null) e.push(`${w} data 와 text 중 하나만`);
+    else if (it?.data) {
+      const r = calc(it.data, w);
+      if (r?.rows) e.push(`${w} 큰 숫자에는 groupBy 를 쓰지 않음`);
+    } else {
+      if (!/\d/.test(it?.text ?? '') || len(it.text) > 8) e.push(`${w} text 는 숫자를 포함한 8자 이하`);
+      if (it?.source === '추정') return;
+      const rec = book.get(it?.source);
+      if (!rec) e.push(`${w} 출처 "${it?.source ?? ''}" 를 찾을 수 없음 — ${SRC_HINT}`);
+      else {
+        const have = numbersIn(rec);
+        for (const n of numbersIn(String(it.text ?? ''))) if (!have.has(n)) e.push(`${w} 숫자 "${n}" 이 출처 ${it.source} 의 기록에 없음`);
+      }
+    }
+  };
   if (v.type === 'number') {
     const items = v.items ?? [];
     if (items.length < 1 || items.length > 3) e.push(`${at} 큰 숫자는 1~3개`);
-    items.forEach((it, i) => {
-      const w = `${at}.items[${i}]`;
-      if (!filled(it?.label) || len(it.label) > 12) e.push(`${w} label 은 1~12자`);
-      if (len(it?.unit) > 4) e.push(`${w} unit 4자 이하`);
-      if (!isScale(it?.scale)) e.push(`${w} scale 은 만|억`);
-      if (it?.data && it.text != null) e.push(`${w} data 와 text 중 하나만`);
-      else if (it?.data) {
-        const r = calc(it.data, w);
-        if (r?.rows) e.push(`${w} 큰 숫자에는 groupBy 를 쓰지 않음`);
-      } else {
-        if (!/\d/.test(it?.text ?? '') || len(it.text) > 8) e.push(`${w} text 는 숫자를 포함한 8자 이하`);
-        if (it?.source === '추정') return;
-        const rec = book.get(it?.source);
-        if (!rec) e.push(`${w} 출처 "${it?.source ?? ''}" 를 찾을 수 없음 — ${SRC_HINT}`);
-        else {
-          const have = numbersIn(rec);
-          for (const n of numbersIn(String(it.text ?? ''))) if (!have.has(n)) e.push(`${w} 숫자 "${n}" 이 출처 ${it.source} 의 기록에 없음`);
-        }
+    items.forEach((it, i) => numItem(it, `${at}.items[${i}]`));
+  }
+  if (v.type === 'logos') {
+    const items = v.items ?? [];
+    if (items.length < 1 || items.length > 12) e.push(`${at} 로고는 1~12개`);
+    const set = logoSet(ctx.brand);
+    for (const n of items) if (!set.has(n)) e.push(`${at} "${n}" — 확인한 로고가 없다. .fde/brand.json 의 channels 에 확인한 로고 파일을 넣거나 이 이름을 뺀다(지어내지 않는다)`);
+  }
+  if (v.type === 'change') {
+    // 전후 비교: 클릭마다 한 단계, 마지막에 전체 흐름. 바뀐 것은 모양(취소선 → ↓)으로 보여 주고 "지금/이제" 라벨은 쓰지 않는다(기준 §5)
+    const st = v.steps ?? [];
+    if (st.length < 1 || st.length > 5) e.push(`${at} change 는 1~5단계`);
+    st.forEach((x, i) => {
+      for (const [f, n] of [['name', 10], ['before', 18], ['after', 18]]) {
+        if (!filled(x?.[f]) || len(x[f]) > n) e.push(`${at}.steps[${i}].${f} 는 1~${n}자${f === 'name' ? ' — 할 일이 아니라 고객이 얻는 것으로(예: 주문 자동 수집)' : ''}`);
+        else if (/^(지금|이제|전|후)\s*([:·]|$|\s)/.test(x[f])) e.push(`${at}.steps[${i}].${f} — 지금/이제 같은 라벨은 쓰지 않는다. 취소선과 ↓ 가 이미 말한다`);
       }
     });
+  }
+  if (v.type === 'pain') {
+    // 큰 숫자 하나가 주인공, 단계 띠에서 아픈 칸만 강조색. 같은 크기 상자 + 화살표 + 번호의 흐름도는 진행처럼 읽혀 피한다(기준 §4)
+    if (!v.number || typeof v.number !== 'object') e.push(`${at} number 하나 — { text, source } 또는 { data }`);
+    else numItem(v.number, `${at}.number`, { labelOptional: true });
+    const st = v.strip ?? [];
+    if (st.length < 2 || st.length > 4) e.push(`${at} strip 은 2~4묶음 — 아프지 않은 단계와 아픈 단계를 나란히`);
+    st.forEach((g, i) => {
+      if (!filled(g?.label) || len(g.label) > 8) e.push(`${at}.strip[${i}] label 은 1~8자`);
+      if (!Number.isInteger(g?.count) || g.count < 1) e.push(`${at}.strip[${i}] count 는 1 이상 정수 (칸 수)`);
+    });
+    const cells = st.reduce((a, g) => a + (Number.isInteger(g?.count) ? g.count : 0), 0);
+    if (cells > STRIP_CELLS) e.push(`${at} strip 칸이 모두 ${cells}개 > ${STRIP_CELLS}칸`);
+    if (st.length >= 2 && (!st.some((g) => g?.pain === true) || st.every((g) => g?.pain === true))) e.push(`${at} strip 에 pain: true 묶음과 아닌 묶음이 모두 있어야 — 강조색은 아픈 곳에만`);
   }
   if (v.type === 'bar' || v.type === 'line') {
     const r = calc(v.type === 'line' ? { ...v.data, order: 'key' } : v.data, at);
@@ -172,6 +301,13 @@ export function validatePitch(p, ctx) {
   const left = todos(p);
   if (left.length) return [`아직 채우지 않은 칸 ${left.length}개 ("${TODO}"): ${left.slice(0, 8).join(', ')}${left.length > 8 ? ' …' : ''}`];
   for (const k of ['title', 'audience']) if (!filled(p?.[k])) e.push(`${k} 없음`);
+  const F = FRAMES[p?.frame];
+  if (!F) return [...e, `frame 은 customer|internal — 청중이 고객사면 customer(표지 → 회사 → 문제 → 해결 → 시연 → 마무리), 내부 검토면 internal`];
+  if (p.frame === 'customer') {
+    if (!filled(p.project) || len(p.project) > PROJECT_MAX) e.push(`project 는 1~${PROJECT_MAX}자 — 표지·마무리 상단의 프로젝트 이름(예: CNTV 플러스 OMS 구축)`);
+    if (p.subtitle != null && (!filled(p.subtitle) || len(p.subtitle) > SUBTITLE_MAX)) e.push(`subtitle 은 1~${SUBTITLE_MAX}자 — 위에 이미 있는 말은 반복하지 않는다`);
+    if (len(p.title) > TITLE_MAX) e.push(`title ${len(p.title)}자 > ${TITLE_MAX}자 (표지 제목)`);
+  }
   if (p?.company != null && (!filled(p.company) || len(p.company) > 12)) e.push('company 는 1~12자');
 
   for (const [k, t] of Object.entries(p?.sources ?? {})) {
@@ -190,25 +326,32 @@ export function validatePitch(p, ctx) {
       e.push(`${at} ${s.kind} 장은 렌더러가 자동으로 만든다 — slides 에서 빼고 ${s.kind === 'risk' ? 'risks·mitigations' : 'notesFor'} 를 쓸 것`);
       return;
     }
-    const k = SLIDE_ORDER.indexOf(s?.kind);
-    if (k < 0) e.push(`${at} kind 는 ${AUTHORED.join('|')}`);
-    else if (k < last) e.push(`${at} 순서 위반 — ${SLIDE_ORDER.map((x) => KIND_LABEL[x]).join(' → ')}`);
+    const k = F.order.indexOf(s?.kind);
+    if (F.wrong[s?.kind]) e.push(`${at} ${s.kind} 장은 ${F.name} 틀에 없다 — ${F.wrong[s.kind]}`);
+    else if (k < 0) e.push(`${at} kind 는 ${F.order.filter((x) => !['decision', 'risk'].includes(x)).join('|')}`);
+    else if (k < last) e.push(`${at} 순서 위반 — ${F.order.map((x) => KIND_LABEL[x]).join(' → ')}`);
     else last = k;
     const t = len(s?.title);
     if (!filled(s?.title)) e.push(`${at} title 없음`);
     else if (t < TITLE_MIN) e.push(`${at} 제목 "${s.title}" — 이름표가 아니라 결론 문장으로 (${TITLE_MIN}자 이상)`);
     else if (t > TITLE_MAX) e.push(`${at} 제목 ${t}자 > ${TITLE_MAX}자`);
+    e.push(...checkNotes(s?.notes, at));
     if (s?.points) e.push(`${at} 글머리표(points)는 쓰지 않음 — 시각 요소 하나와 본문 한 줄로`);
+    if (s?.section != null && (!filled(s.section) || len(s.section) > SECTION_MAX)) e.push(`${at} section 은 1~${SECTION_MAX}자 (예: 01 회사와 문제)`);
     if (s?.body) {
+      if (!BODY_REASONS.includes(s.body.reason)) e.push(`${at} body.reason 은 ${BODY_REASONS.join('|')} — 설명은 기본으로 넣지 않는다. 그 글이 없으면 그림을 읽을 수 없을 때만 body 를 쓰고, 아니면 notes 로`);
       if (!filled(s.body.text)) e.push(`${at} 본문 text 없음`);
       if (len(s.body.text) > BODY_MAX) e.push(`${at} 본문 ${len(s.body.text)}자 > ${BODY_MAX}자 — 장을 나누거나 notes 로`);
       if (!okSource(s.body.source)) e.push(`${at} 본문 출처 "${s.body.source ?? ''}" 를 찾을 수 없음 — ${SRC_HINT}`);
     }
-    if (['problem', 'evidence', 'verify'].includes(s?.kind)) {
+    if (VISUAL_KINDS.includes(s?.kind)) {
       if (!s.visual) e.push(`${at} visual 없음 — ${VISUALS.join('|')} 중 하나`);
       else e.push(...checkVisual(s.visual, at, ctx, book));
     } else if (s?.visual) e.push(`${at} ${KIND_LABEL[s.kind] ?? s.kind} 장은 정해진 모양을 쓴다 — visual 을 빼고 장을 나눌 것`);
-    if (s?.kind === 'demo') {
+    if (s?.kind === 'demo' && s.shots != null) {
+      if (s.steps != null) e.push(`${at} steps 와 shots 중 하나만 — 실제 화면이 있으면 shots`);
+      e.push(...checkShots(s.shots, at, ctx));
+    } else if (s?.kind === 'demo') {
       const steps = s.steps ?? [];
       if (steps.length < 2) e.push(`${at} steps 2개 이상 — 청중이 따라 할 시나리오`);
       steps.forEach((st, j) => {
@@ -216,15 +359,16 @@ export function validatePitch(p, ctx) {
         if (st?.route != null && (!filled(st.route) || len(st.route) > 24)) e.push(`${at}.steps[${j}].route 는 1~24자`);
       });
     }
-    if (s?.kind === 'ask') {
+    if (s?.kind === 'ask' || s?.kind === 'closing') {
       const asks = s.asks ?? [];
-      if (!asks.length) e.push(`${at} asks 없음 — 청중에게 받을 결정·자료`);
+      if (!asks.length && s.kind === 'ask') e.push(`${at} asks 없음 — 청중에게 받을 결정·자료`);
       asks.forEach((a, j) => {
         for (const [f, n] of [['what', 24], ['who', 14], ['deadline', 12]]) if (!filled(a?.[f]) || len(a[f]) > n) e.push(`${at}.asks[${j}].${f} 는 1~${n}자`);
       });
     }
   });
-  for (const k of REQUIRED) if (!slides.some((s) => s?.kind === k)) e.push(`${KIND_LABEL[k]}(${k}) 슬라이드 없음`);
+  for (const k of F.required) if (!slides.some((s) => s?.kind === k)) e.push(`${KIND_LABEL[k]}(${k}) 슬라이드 없음`);
+  if (p.frame === 'customer' && p.featured != null) e.push('featured — 고객사용 틀은 확정 결정을 대본의 "발표 전 숙지" 칸에 전부 싣는다. featured 를 지울 것');
 
   for (const id of p?.featured ?? []) {
     const d = dMap.get(id);
@@ -240,16 +384,27 @@ export function validatePitch(p, ctx) {
     if (!prov.has(id)) e.push(`mitigations.${id} — 임시 결정이 아님 (다른 위험은 risks[].plan 에)`);
     if (!filled(t) || len(t) > BODY_MAX) e.push(`mitigations.${id} 는 1~${BODY_MAX}자`);
   }
-  const noteIds = new Set([...dMap.keys(), 'risk']);
-  for (const id of Object.keys(p?.notesFor ?? {})) if (!noteIds.has(id)) e.push(`notesFor.${id} — 결정 ID·risk 만`);
+  const noteIds = new Set([...dMap.keys(), 'risk', ...(p.frame === 'customer' ? ['cover'] : [])]);
+  for (const [id, n] of Object.entries(p?.notesFor ?? {})) {
+    if (!noteIds.has(id)) e.push(`notesFor.${id} — 결정 ID·risk 만`);
+    e.push(...checkNotes(n, `notesFor.${id}`).map((x) => x.replace(`notesFor.${id} notes`, `notesFor.${id}`)));
+  }
 
   if (brand) {
     if (!filled(brand.name) || len(brand.name) > 12) e.push('brand.name 은 1~12자');
-    for (const k of ['color', 'accent', 'blocked']) {
+    if (brand.blocked != null) e.push('brand.blocked 는 쓰지 않는다 — 강조색은 고객 색 하나(accent, 없으면 color)');
+    for (const k of ['color', 'accent']) {
       if (brand[k] == null && k !== 'color') continue;
       if (!HEX.test(brand[k] ?? '')) e.push(`brand.${k} 는 #RRGGBB`);
       else if (contrastOnWhite(brand[k]) < 4.5) e.push(`brand.${k} ${brand[k]} 흰 바탕 대비 ${contrastOnWhite(brand[k]).toFixed(2)}:1 < 4.5:1`);
     }
+    (brand.channels ?? []).forEach((c, i) => {
+      const w = `brand.channels[${i}]`;
+      if (!filled(c?.name) || len(c.name) > 12) e.push(`${w}.name 은 1~12자`);
+      if (c?.assumed != null && (!filled(c.assumed) || len(c.assumed) > 40)) e.push(`${w}.assumed 는 1~40자 — 확인되지 않은 대응(예: 카페24 로고로 가정)`);
+      if (!insideProject(c?.logo) || !/\.(svg|png)$/i.test(c.logo)) e.push(`${w}.logo 는 과제 폴더 안의 svg·png 상대 경로`);
+      else if (!ctx.readFile?.(c.logo)) e.push(`${w} 로고 파일 없음: ${c.logo}`);
+    });
     if (brand.logo != null) {
       if (!insideProject(brand.logo) || !/\.(svg|png)$/i.test(brand.logo)) e.push('brand.logo 는 과제 폴더 안의 svg·png 상대 경로');
       else if (!ctx.readFile?.(brand.logo)) e.push(`brand.logo 파일 없음: ${brand.logo}`);
@@ -258,7 +413,7 @@ export function validatePitch(p, ctx) {
 
   if (!e.length) {
     const d = buildDeck(p, ctx);
-    if (p.featured?.length && !d.needFeatured) e.push(`featured 가 필요 없음 — 확정 결정이 모두 본문 ${BODY_SLIDE_MAX}장 안에 들어간다 (결정을 부록으로 빼지 않는다)`);
+    if (p.frame !== 'customer' && p.featured?.length && !d.needFeatured) e.push(`featured 가 필요 없음 — 확정 결정이 모두 본문 ${BODY_SLIDE_MAX}장 안에 들어간다 (결정을 부록으로 빼지 않는다)`);
     if (d.needFeatured && !p.featured?.length) e.push(`본문 ${d.body.length}장 > ${BODY_SLIDE_MAX}장 — 사용자가 대표 결정을 골라 featured 에 적을 것 (나머지는 부록에 자동 배치)`);
     else if (d.body.length > BODY_SLIDE_MAX) e.push(`본문 ${d.body.length}장 > ${BODY_SLIDE_MAX}장 — featured 나 직접 쓴 장을 줄일 것`);
   }
@@ -292,6 +447,7 @@ export function buildDeck(p, ctx) {
   const notesFor = p.notesFor ?? {};
   const of = (k) => (p.slides ?? []).filter((s) => s.kind === k);
   const visual = (s) => ({ ...s, view: 'visual' });
+  const demo = (s) => (s.shots ? [{ ...s, view: 'shots' }] : split(s, 'steps', 'steps'));
   const split = (s, key, view) => chunk(s[key] ?? [], PER_SLIDE).map((part, i, all) => ({ ...s, view, [key]: part, from: i * PER_SLIDE, part: all.length > 1 ? `${i + 1}/${all.length}` : '', ...(i ? { notes: undefined } : {}) }));
 
   const decs = ctx.decisions?.decisions ?? [];
@@ -301,12 +457,23 @@ export function buildDeck(p, ctx) {
   const none = [{ kind: 'decision', view: 'no-decision', title: '아직 확정한 결정이 없다', provisional: provCount }];
 
   const items = riskItems(p, ctx);
-  const head = [...of('problem').map(visual), ...of('evidence').map(visual)];
-  const tail = [
-    ...of('demo').flatMap((s) => split(s, 'steps', 'steps')),
-    ...of('verify').map(visual),
+  const riskSlides = () => [
     { kind: 'risk', view: 'risk-summary', title: items.length ? `정하지 못했거나 남은 위험이 ${items.length}건이다` : '임시 결정과 남은 위험은 없다', provisional: provCount, other: (p.risks ?? []).length, notes: notesFor.risk },
     ...packRisks(items).map((part, i, all) => ({ kind: 'risk', view: 'risk-items', title: '아래 항목이 남아 있다', items: part, part: all.length > 1 ? `${i + 1}/${all.length}` : '' })),
+  ];
+  if (p.frame === 'customer') {
+    const top = { project: p.project };
+    const cover = { kind: 'cover', view: 'cover', title: p.title, subtitle: p.subtitle, date: p.date, notes: notesFor.cover, ...top };
+    const closing = of('closing').flatMap((s) => (s.asks?.length ? split(s, 'asks', 'ask') : [{ ...s, view: 'ask', asks: [] }]).map((x) => ({ ...x, ...top })));
+    const body = [cover, ...of('company').map(visual), ...of('problem').map(visual), ...of('solution').map(visual), ...of('demo').flatMap(demo), ...closing];
+    // 부록은 없다. 결정·위험은 화면 대신 대본 끝의 "발표 전 숙지" 칸으로(renderScript)
+    return { body, appendix: [], needFeatured: false, brief: { decisions: confirmed, risks: items } };
+  }
+  const head = [...of('problem').map(visual), ...of('evidence').map(visual)];
+  const tail = [
+    ...of('demo').flatMap(demo),
+    ...of('verify').map(visual),
+    ...riskSlides(),
     ...of('ask').flatMap((s) => split(s, 'asks', 'ask')),
   ];
   const all = confirmed.flatMap(decSlides);
@@ -321,7 +488,7 @@ export function buildDeck(p, ctx) {
 
 // ── 그리기: 1280×720 고정 무대. 화면 크기에는 통째로 맞춰 늘리고 줄인다 ──────────
 const css = (b) => `
-:root{--ink:#1F1C1C;--sub:#575252;--line:#E2DFDF;--soft:#F6F5F5;--mute:#B9B3B3;--brand:${b.color};--accent:${b.accent};--blocked:${b.blocked};--blocked-soft:#FCEFEE}
+:root{--ink:#1F1C1C;--sub:#575252;--line:#E2DFDF;--soft:#F6F5F5;--mute:#B9B3B3;--accent:${b.accent}}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#EBE8E8}
 body{color:var(--ink);font:400 26px/1.4 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
 .deck{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0}
@@ -329,19 +496,32 @@ body{color:var(--ink);font:400 26px/1.4 "Pretendard","Apple SD Gothic Neo","Noto
 .slide.on{display:flex}
 .top,.foot{display:flex;justify-content:space-between;align-items:center;gap:24px;flex:none}
 .small{font-size:16px;line-height:1.35;color:var(--sub)}
-.top{height:32px}.brand{font-weight:700;color:var(--brand);font-size:20px}.brand img{height:30px;display:block}
+.top{height:32px}.sec{color:var(--sub)}.brand{font-weight:700;color:var(--sub);font-size:20px}.brand img{height:30px;display:block}
 .slide h1{font-size:40px;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:14px 0 0;flex:none}
-.slide h1.long{font-size:32px}
+.slide h1.long{font-size:32px}.slide h1.cover{font-size:60px;margin-top:180px;letter-spacing:-.02em}
+.proj{font-weight:700;color:var(--accent)}.subtitle{font-size:32px;color:var(--sub);margin:0}.date{font-size:24px;color:var(--sub);margin:0}
 .main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:28px;padding:16px 0}
 .body{font-size:28px;color:var(--sub);margin:0}
-.foot{min-height:24px}.foot .src{flex:1}
+.foot{min-height:24px;justify-content:flex-end}
 .nums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:40px;align-items:end}
 .num b{display:block;font-size:120px;line-height:1.05;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
 .nums.n3 .num b{font-size:96px}.num b.m{font-size:72px!important}.num b.l{font-size:56px!important}
 .num b i{font-style:normal;font-size:.4em;letter-spacing:0;margin-left:.12em}
 .num span{display:block;margin-top:14px;font-size:28px;color:var(--sub)}
-.num .est{display:inline-block;font-size:24px;border:2px dashed var(--sub);border-radius:8px;padding:0 10px;margin-left:12px;color:var(--ink)}
-.num.bad b{color:var(--blocked)}
+.num.bad b{color:var(--accent)}
+.pain{display:flex;flex-direction:column;align-items:center;gap:40px}.pain .big{text-align:center}
+.pain .big b{display:block;font-size:160px;line-height:1;font-weight:700;letter-spacing:-.03em;color:var(--accent);white-space:nowrap}.pain .big b i{font-style:normal;font-size:.35em;margin-left:.1em}
+.pain .big span{display:block;margin-top:12px;font-size:28px;color:var(--sub)}
+.strip{display:flex;gap:24px;width:100%}.grp{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cells{display:flex;gap:8px}.cell{flex:1;height:56px;border-radius:8px;background:var(--line)}.cell.hot{background:var(--accent)}
+.gl{text-align:center;font-size:26px;color:var(--sub)}.grp.hot .gl{font-size:30px;font-weight:700;color:var(--ink)}
+.chg{display:grid;justify-items:center;gap:16px;text-align:center}.cn{font-size:30px;font-weight:700;color:var(--sub)}
+.cb{font-size:36px;color:var(--sub)}.cb s{text-decoration-thickness:3px}.cd{font-size:40px;color:var(--sub);line-height:1}.ca{font-size:48px;font-weight:700;letter-spacing:-.01em}
+.chgall{display:grid;align-items:center;gap:12px}.chgall .ar{text-align:center;font-size:32px;color:var(--sub)}
+.cs{border:2px solid var(--ink);border-radius:12px;padding:20px 12px;text-align:center;display:grid;gap:10px}.cs b{font-size:28px}.cs s{font-size:24px;color:var(--sub)}
+.logos{display:flex;flex-wrap:wrap;justify-content:center;gap:24px}.tile{width:160px;height:160px;background:#fff;border:1px solid var(--line);border-radius:24px;display:grid;place-items:center;padding:28px}.tile img{max-width:100%;max-height:100%;display:block}
+.shot{position:relative;align-self:center;flex:none}.shot-img,.dimmer,.leads{position:absolute;inset:0;width:100%;height:100%}.shot-img{border:1px solid var(--line);background-repeat:no-repeat}
+.dim{fill:rgba(31,28,28,.55)}.lens{position:absolute;border:3px solid #fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);background-repeat:no-repeat;background-color:#fff}
 .bars{display:grid;grid-template-columns:max-content 1fr;column-gap:24px;row-gap:22px;align-items:center}
 .bars .k{font-size:26px;text-align:right}.bars .r{display:flex;align-items:center;gap:14px;border-left:1px solid var(--mute);min-height:40px}
 .bars .b{height:24px;background:var(--mute);border-radius:0 4px 4px 0;flex:none}.bars .hi .b{background:var(--accent)}
@@ -350,8 +530,8 @@ svg{display:block;width:1136px;height:400px}svg text{font:400 24px "Pretendard",
 .flow{display:grid;align-items:center;row-gap:20px}
 .node{border:2px solid var(--ink);border-radius:12px;min-height:128px;display:grid;place-items:center;text-align:center;font-size:28px;font-weight:700;padding:8px;line-height:1.25}
 .node.off{border:2px dashed var(--mute);color:var(--sub);font-weight:400}
-.arr{text-align:center;font-size:32px;color:var(--sub)}.arr.x{color:var(--blocked);font-weight:700;font-size:44px;line-height:1}
-.why{text-align:center;justify-self:center;background:var(--blocked-soft);color:var(--blocked);font-weight:700;font-size:28px;border-radius:10px;padding:8px 20px}
+.arr{text-align:center;font-size:32px;color:var(--sub)}.arr.x{color:var(--accent);font-weight:700;font-size:44px;line-height:1}
+.why{text-align:center;justify-self:center;background:var(--soft);color:var(--accent);font-weight:700;font-size:28px;border-radius:10px;padding:8px 20px}
 .choice{font-size:60px;font-weight:700;line-height:1.2;letter-spacing:-.02em}.choice.mid{font-size:44px}.choice.long{font-size:32px}
 blockquote{margin:0;font-size:28px;line-height:1.5;white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:20px 28px}
 .more{font-size:26px;font-weight:700}
@@ -361,9 +541,9 @@ blockquote{margin:0;font-size:28px;line-height:1.5;white-space:pre-wrap;backgrou
 .ask{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:22px}
 .ask b{font-size:38px}.ask span{font-size:28px;color:var(--sub);white-space:nowrap}
 .risk{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:start}
-.tag{display:inline-block;font-size:24px;font-weight:700;border:2px solid var(--ink);border-radius:8px;padding:0 10px;white-space:nowrap}.tag.bad{border-color:var(--blocked);color:var(--blocked)}
+.tag{display:inline-block;font-size:24px;font-weight:700;border:2px solid var(--ink);border-radius:8px;padding:0 10px;white-space:nowrap}.tag.bad{border-color:var(--accent);color:var(--accent)}
 .risk p{margin:0;font-size:26px}.risk p.t{font-weight:700}.risk p.s{font-size:24px;color:var(--sub)}
-.notes{display:none;position:absolute;inset:auto 0 0 0;background:var(--ink);color:#fff;font-size:20px;padding:20px 72px;max-height:60%;overflow:auto;white-space:pre-wrap}
+.notes{display:none;position:absolute;inset:auto 0 0 0;background:var(--ink);color:#fff;font-size:20px;padding:20px 72px;max-height:60%;overflow:auto;white-space:pre-wrap}.notes h4{margin:12px 0 4px;font-size:16px;color:var(--mute)}.notes h4:first-child{margin-top:0}
 body.show-notes .notes{display:block}
 .hud{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:var(--sub);pointer-events:none;animation:hud 5s forwards}@keyframes hud{0%,80%{opacity:1}100%{opacity:0}}
 @media print{@page{size:1280px 720px;margin:0}html,body{height:auto;background:#fff;overflow:visible;-webkit-print-color-adjust:exact;print-color-adjust:exact}.deck{position:static;transform:none!important;height:auto}.slide{display:flex!important;break-after:page}.slide:last-of-type{break-after:auto}.hud,.notes{display:none!important}}
@@ -380,9 +560,26 @@ function renderVisual(v, ctx, src) {
         const r = compute(it.data, ctx.readFile);
         val = fmt(r.value, it.scale);
         src.push(dataSrc(it.data, r));
-      } else src.push(it.source);
-      return `<div class="num"><b${numClass(val, it.unit, v.items.length)}>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b><span>${esc(it.label)}</span>${it.source === '추정' ? '<em class="est" style="font-style:normal">추정</em>' : ''}</div>`;
+      } else src.push(it.source === '추정' ? `추정 — "${it.text}${it.unit ?? ''}"(${it.label}) 은 출처 문장에 없는 값. 말할 때 추정이라고 밝힌다` : it.source);
+      return `<div class="num"><b${numClass(val, it.unit, v.items.length)}>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b><span>${esc(it.label)}</span></div>`;
     }).join('')}</div>`;
+  }
+  if (v.type === 'change') return changeSummary(v);
+  if (v.type === 'logos') {
+    const set = logoSet(ctx.brand);
+    for (const n of v.items) if (set.get(n)?.assumed) src.push(`${n} 로고 — ${set.get(n).assumed}`);
+    return `<div class="logos">${v.items.map((n) => `<div class="tile"><img alt="${esc(n)}" title="${esc(n)}" src="${imgSrc(set.get(n).logo, ctx.readFile(set.get(n).logo))}"></div>`).join('')}</div>`;
+  }
+  if (v.type === 'pain') {
+    const it = v.number;
+    let val = it.text;
+    if (it.data) {
+      const r = compute(it.data, ctx.readFile);
+      val = fmt(r.value, it.scale);
+      src.push(dataSrc(it.data, r));
+    } else src.push(it.source === '추정' ? `추정 — "${it.text}${it.unit ?? ''}" 은 출처 문장에 없는 값. 말할 때 추정이라고 밝힌다` : it.source);
+    const groups = v.strip.map((g) => `<div class="grp${g.pain ? ' hot' : ''}" style="flex:${g.count}"><div class="cells">${Array.from({ length: g.count }, () => `<div class="cell${g.pain ? ' hot' : ''}"></div>`).join('')}</div><div class="gl">${esc(g.label)}</div></div>`).join('');
+    return `<div class="pain"><div class="big"><b>${esc(val)}${it.unit ? `<i>${esc(it.unit)}</i>` : ''}</b>${it.label ? `<span>${esc(it.label)}</span>` : ''}</div><div class="strip">${groups}</div></div>`;
   }
   if (v.type === 'bar') {
     const r = compute(v.data, ctx.readFile);
@@ -425,6 +622,10 @@ ${[...ends, ...(pkX ? [pk] : [])].map((i) => `<text class="ax" x="${x(i).toFixed
   return `<div class="flow" style="grid-template-columns:${cols}">${v.nodes.map((x, i) => `${i ? (b && i === b.after + 1 ? '<div class="arr x">✕</div>' : '<div class="arr">→</div>') : ''}<div class="node${b && i > b.after ? ' off' : ''}">${esc(x.label)}</div>`).join('')}${b ? `<div class="why" style="grid-row:2;grid-column:${col - reach} / ${col + reach + 1}">차단: ${esc(b.reason)}</div>` : ''}</div>`;
 }
 
+// 전후 비교: 단계 하나(클릭마다)와 전체 흐름(마지막). 전체 흐름의 회색 취소선은 정리 화면의 예외(기준 §2)
+const changeStep = (x) => `<div class="chg"><div class="cn">${esc(x.name)}</div><div class="cb"><s>${esc(x.before)}</s></div><div class="cd">↓</div><div class="ca">${esc(x.after)}</div></div>`;
+const changeSummary = (v) => `<div class="chgall" style="grid-template-columns:${v.steps.map((_, i) => (i ? '40px 1fr' : '1fr')).join(' ')}">${v.steps.map((x, i) => `${i ? '<div class="ar">→</div>' : ''}<div class="cs"><b>${esc(x.name)}</b><s>${esc(x.before)}</s></div>`).join('')}</div>`;
+
 // 칸 너비에 맞춰 글자 크기를 고른다(한글은 숫자보다 넓다).
 const numClass = (val, unit, n) => {
   const w = [...String(val)].reduce((a, c) => a + (/[0-9.,−\s-]/.test(c) ? 0.6 : 1), 0) + len(unit) * 0.45;
@@ -433,7 +634,8 @@ const numClass = (val, unit, n) => {
 };
 const bigNums = (xs) => `<div class="nums n${xs.length}">${xs.map(([val, label, bad]) => `<div class="num${bad ? ' bad' : ''}"><b${numClass(val, '', xs.length)}>${esc(val)}</b><span>${esc(label)}</span></div>`).join('')}</div>`;
 
-function renderSlide(s, i, label, ctx, brandHtml) {
+// 장 하나의 화면(main)과 근거 목록. 근거는 화면에 쓰지 않고 대본(notes·script.md)으로 보낸다(기준 §3).
+function slideParts(s, ctx) {
   const src = [];
   let main = '';
   if (s.view === 'visual') main = renderVisual(s.visual, ctx, src);
@@ -442,6 +644,8 @@ function renderSlide(s, i, label, ctx, brandHtml) {
     main = `<div class="choice${n > 34 ? ' long' : n > 18 ? ' mid' : ''}">${esc(s.choice)}</div><blockquote>${esc(s.quote)}</blockquote>${s.more ? `<div class="more">외 ${s.more}건은 부록에 있다</div>` : ''}`;
     src.push(s.id, ...s.evidenceIds);
   }
+  if (s.view === 'shots') src.push(...s.shots.map((sh) => `시연 화면 ${sh.image}`));
+  if (s.view === 'cover') main = `${s.subtitle ? `<p class="subtitle">${inline(s.subtitle)}</p>` : ''}${s.date ? `<p class="date">${esc(s.date)}</p>` : ''}`;
   if (s.view === 'no-decision') main = bigNums([[0, '확정 결정'], [s.provisional, '임시 결정']]);
   if (s.view === 'steps') {
     main = `<div class="steps">${s.steps.map((st, j) => `<div class="step"><div class="no">${s.from + j + 1}</div><div class="do">${inline(st.do)}</div><div class="ar">→</div><div class="see">${inline(st.see)}</div></div>`).join('')}</div>`;
@@ -460,25 +664,115 @@ function renderSlide(s, i, label, ctx, brandHtml) {
     main += `<p class="body">${inline(s.body.text)}</p>`;
     src.push(s.body.source);
   }
-  const uniq = [...new Set(src.filter(Boolean))];
-  return `<section class="slide${i === 0 ? ' on' : ''}" data-i="${i}">
-<div class="top small"><span>${s.appendix ? '부록 · ' : ''}${KIND_LABEL[s.kind]}${s.part ? ` ${s.part}` : ''}</span>${brandHtml}</div>
-<h1${len(s.title) > 28 ? ' class="long"' : ''}>${inline(s.title)}</h1>
+  const book = ctx.book ?? new Map();
+  const basis = [...new Set(src.filter(Boolean))].map((k) => {
+    const r = book.get(k);
+    if (!r) return k;
+    return r.text != null ? `${k} — ${r.text}` : `${k} 결정 기록 — ${r.question ?? ''}${r.choice ? ` → ${r.choice}` : ''}`;
+  });
+  return { main, basis };
+}
+
+// 대본 칸: 말할 것 · 질문 대비 · 근거. 근거는 렌더러가 채운다.
+export function scriptParts(s, ctx) {
+  const n = s.notes;
+  const say = typeof n === 'string' ? n : n?.say ?? '';
+  const qa = typeof n === 'string' ? [] : n?.qa ?? [];
+  const extra = typeof n === 'string' ? [] : n?.basis ?? [];
+  return { say, qa, basis: [...slideParts(s, ctx).basis, ...extra] };
+}
+
+function notesHtml(sp) {
+  const blocks = [['말할 것', sp.say ? [sp.say] : []], ['질문 대비', sp.qa], ['근거', sp.basis]].filter(([, xs]) => xs.length);
+  return blocks.length ? `<aside class="notes">${blocks.map(([h, xs]) => `<h4>${h}</h4>${xs.map((x) => `<div>${xs.length > 1 || h !== '말할 것' ? '· ' : ''}${inline(x)}</div>`).join('')}`).join('')}</aside>` : '';
+}
+
+function renderSlide(s, i, label, ctx, brandHtml, mainOverride) {
+  const [, style = '', main] = (mainOverride ?? slideParts(s, ctx).main).match(/^(<style>[\s\S]*?<\/style>)?([\s\S]*)$/);
+  const sec = s.appendix ? `부록${s.section ? ` · ${s.section}` : ''}` : s.section ?? '';
+  // 표지와 마무리 상단은 같게: 강조색 프로젝트 이름(기준 §6 의 예외)
+  const lead = s.project ? `<span class="proj">${esc(s.project)}</span>` : `<span class="sec">${esc(sec)}</span>`;
+  const h = s.kind === 'cover' ? ' class="cover"' : len(s.title) > 28 ? ' class="long"' : '';
+  return `<section class="slide${i === 0 ? ' on' : ''}" data-i="${i}" data-kind="${s.kind}">
+${style}<div class="top small">${lead}${brandHtml}</div>
+<h1${h}>${inline(s.title)}</h1>
 <div class="main">${main}</div>
-<div class="foot small"><span class="src">${uniq.length ? `출처 ${esc(uniq.join(', '))}` : ''}</span><span>${label}</span></div>
-${s.notes ? `<div class="notes">${inline(s.notes)}</div>` : ''}
+<div class="foot small"><span>${label}</span></div>
+${notesHtml(scriptParts(s, ctx))}
 </section>`;
 }
 
-export function renderSlides(p, ctx) {
-  const b = { color: '#1F1C1C', accent: '#1F1C1C', blocked: '#BD2226', name: p.company ?? '', ...(ctx.brand ?? {}) };
-  const logo = b.logo ? ctx.readFile?.(b.logo) : null;
-  const brandHtml = `<span class="brand">${logo ? `<img alt="${esc(b.name)}" src="data:image/${/\.svg$/i.test(b.logo) ? 'svg+xml' : 'png'};base64,${logo.toString('base64')}">` : esc(b.name)}</span>`;
+// 강조색은 고객 색 하나(기준 §6): accent 를 따로 적지 않으면 확인된 고객 색. 고객 색이 없으면 무채색.
+const INK = '#1F1C1C';
+const brandOf = (p, ctx) => {
+  const br = ctx.brand ?? {};
+  return { name: br.name ?? p.company ?? '', logo: br.logo, accent: br.accent ?? br.color ?? INK };
+};
+const withBook = (p, ctx) => (ctx.book ? ctx : { ...ctx, book: sourceBook(p, ctx) });
+
+// 화면에 보이는 글(대본 제외). 맥락 없는 독자 점검용(report.mjs reader --pitch)
+const unesc = (x) => x.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+// 클릭 단계가 있는 장(change·shots)은 같은 쪽 번호의 화면 여러 장으로 그린다. undefined = 기본 화면
+const framesOf = (s, ctx) => (s.view === 'visual' && s.visual.type === 'change' ? [...s.visual.steps.map(changeStep), undefined] : s.view === 'shots' ? s.shots.map((sh) => shotHtml(sh, ctx)) : [undefined]);
+export function screenText(s, ctx) {
+  ctx = withBook({}, ctx);
+  const html = framesOf(s, ctx).map((m) => m ?? slideParts(s, ctx).main).join('<br>')
+    .replace(/<style>[\s\S]*?<\/style>|<title>[\s\S]*?<\/title>/g, '')
+    .replace(/<img alt="([^"]*)"[^>]*>/g, ' · [로고 $1] · ').replace(/<s>([^<]*)<\/s>/g, ' · ~~$1~~ · ').replace(/<div class="shot"/g, ' · [시연 화면 캡처] · <div');
+  return unesc(html.replace(/<\/?(i|code)>/g, '').replace(/<[^>]+>/g, ' · ')).split(' · ').map((x) => x.trim()).filter(Boolean).join(' · ');
+}
+export function deckScreen(p, ctx) {
+  ctx = withBook(p, ctx);
   const d = buildDeck(p, ctx);
-  const html = [
-    ...d.body.map((s, i) => renderSlide(s, i, `${i + 1} / ${d.body.length}`, ctx, brandHtml)),
-    ...d.appendix.map((s, i) => renderSlide(s, d.body.length + i, `부록 ${i + 1} / ${d.appendix.length}`, ctx, brandHtml)),
-  ].join('\n');
+  return d.body.map((s, i) => ({ n: i + 1, title: s.title, text: screenText(s, ctx) }));
+}
+
+// 고객사용 틀: 화면에 없는 결정·위험을 발표자가 숙지하고 말로 전하도록 대본 끝에 모은다. 뺄 수 없다
+function briefLines({ decisions, risks }, notesFor) {
+  const nl = (n) => (n ? [...(n.say ? [`- 말할 것: ${n.say}`] : []), ...(n.qa ?? []).map((x) => `- 질문 대비: ${x}`), ...(n.basis ?? []).map((x) => `- 근거: ${x}`)] : []);
+  const out = ['## 발표 전 숙지 — 화면에 없는 결정과 위험 (말로 전한다)', ''];
+  if (!decisions.length) out.push('확정한 결정: 없음', '');
+  for (const x of decisions) {
+    out.push(`### ${x.id} ${x.question} → ${x.choice ?? ''}`, '', ...String(x.why ?? '').split('\n').map((l) => `> ${l}`), '');
+    const extra = [...nl(notesFor[x.id]), ...((x.evidenceIds ?? []).length ? [`- 근거: ${x.evidenceIds.join(', ')}`] : [])];
+    if (extra.length) out.push(...extra, '');
+  }
+  out.push('### 임시 결정과 남은 위험', '');
+  if (!risks.length) out.push('없음', '');
+  else out.push(...risks.map((r) => `- ${r.tag} ${r.id} — ${r.text}${r.sub ? ` · ${r.sub}` : ''}${r.plan ? ` · 대안: ${r.plan}` : ''}`), '');
+  const rn = nl(notesFor.risk);
+  if (rn.length) out.push(...rn, '');
+  return out;
+}
+
+// 대본(script.md): 장마다 말할 것 · 질문 대비 · 근거
+export function renderScript(p, ctx) {
+  ctx = withBook(p, ctx);
+  const d = buildDeck(p, ctx);
+  const all = [...d.body.map((s, i) => [`${i + 1}`, s]), ...d.appendix.map((s, i) => [`부록 ${i + 1}`, s])];
+  const out = [`# 대본 — ${p.title}`, '', `청중: ${p.audience ?? ''}`, ''];
+  for (const [n, s] of all) {
+    const sp = scriptParts(s, ctx);
+    out.push(`## ${n}. ${s.title}`, '', '### 말할 것', '', sp.say || '(없음)', '');
+    if (sp.qa.length) out.push('### 질문 대비', '', ...sp.qa.map((x) => `- ${x}`), '');
+    if (sp.basis.length) out.push('### 근거', '', ...sp.basis.map((x) => `- ${x}`), '');
+  }
+  if (d.brief) out.push(...briefLines(d.brief, p.notesFor ?? {}));
+  return out.join('\n');
+}
+
+export function renderSlides(p, ctx) {
+  ctx = withBook(p, ctx);
+  const b = brandOf(p, ctx);
+  const logo = b.logo ? ctx.readFile?.(b.logo) : null;
+  const brandHtml = `<span class="brand">${logo ? `<img alt="${esc(b.name)}" title="${esc(b.name)}" src="data:image/${/\.svg$/i.test(b.logo) ? 'svg+xml' : 'png'};base64,${logo.toString('base64')}">` : esc(b.name)}</span>`;
+  const d = buildDeck(p, ctx);
+  // 클릭 단계가 있는 장(change)은 같은 쪽 번호의 화면 여러 장으로 그린다: 단계마다 하나 + 마지막에 전체 흐름
+  const list = [
+    ...d.body.map((s, i) => [s, `${i + 1} / ${d.body.length}`]),
+    ...d.appendix.map((s, i) => [s, `부록 ${i + 1} / ${d.appendix.length}`]),
+  ].flatMap(([s, label]) => framesOf(s, ctx).map((m) => [s, label, m]));
+  const html = list.map(([s, label, m], i) => renderSlide(s, i, label, ctx, brandHtml, m)).join('\n');
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(p.title)}</title><style>${css(b)}</style></head>
@@ -515,29 +809,39 @@ ${html}
 
 // ── 빈 틀 ─────────────────────────────────────────────────────────────
 // 모든 칸이 "(채울 것)" 이라 그대로는 렌더되지 않는다. 쓰지 않을 장(근거·데모·검증)은 지운다.
-export function skeleton() {
+export function skeleton(frame = 'customer') {
   const T = TODO;
-  return {
+  const notes = { say: `${T} 말할 것 — 화면에서 뺀 설명·예시는 여기로`, qa: [`${T} 예상 질문 → 답할 근거`] };
+  const big = (unit) => ({ type: 'number', items: [{ label: `${T} 이름`, text: '0', unit, source: '00001' }] });
+  const head = {
     schema: SCHEMA,
+    frame,
     title: `${T} 발표 제목`,
+    ...(frame === 'customer' ? { project: `${T} 프로젝트 이름`, subtitle: `${T} 짧은 부제` } : {}),
     company: `${T} 고객 이름`,
     audience: `${T} 청중 (예: 운영팀장)`,
     date: `${T} YYYY-MM-DD`,
     sources: { '00001': `${T} 그 자료가 말하는 사실 한 줄 (숫자를 쓰면 여기 있는 숫자만 쓸 수 있다)` },
-    slides: [
-      { kind: 'problem', title: `${T} 결론 한 문장`, visual: { type: 'number', items: [{ label: `${T} 이름`, text: '0', unit: '건', source: '00001' }] }, body: { text: `${T} 40자 이내 한 줄`, source: '00001' }, notes: `${T} 발표자 메모` },
-      { kind: 'evidence', title: `${T} 결론 한 문장`, visual: { type: 'flow', nodes: [{ label: `${T}` }, { label: `${T}` }, { label: `${T}` }] } },
-      { kind: 'demo', title: `${T} 결론 한 문장`, steps: [{ do: `${T} 하는 일`, see: `${T} 보이는 것` }, { do: `${T} 하는 일`, see: `${T} 보이는 것` }] },
-      { kind: 'verify', title: `${T} 결론 한 문장`, visual: { type: 'number', items: [{ label: `${T} 이름`, text: '0', unit: '개', source: '00001' }] } },
-      { kind: 'ask', title: `${T} 결론 한 문장`, asks: [{ what: `${T} 무엇`, who: `${T} 누구`, deadline: `${T} 기한` }] },
-    ],
-    risks: [],
-    mitigations: {},
-    notesFor: {},
   };
+  const slides = frame === 'customer'
+    ? [
+        { kind: 'company', section: `${T} 01 회사와 문제`, title: `${T} 결론 한 문장`, visual: big('개'), notes },
+        { kind: 'problem', section: `${T} 01 회사와 문제`, title: `${T} 결론 한 문장`, visual: big('건'), notes },
+        { kind: 'solution', section: `${T} 02 해결`, title: `${T} 결론 한 문장`, visual: { type: 'flow', nodes: [{ label: `${T}` }, { label: `${T}` }] }, notes },
+        { kind: 'demo', section: `${T} 03 시연`, title: `${T} 결론 한 문장`, steps: [{ do: `${T} 하는 일`, see: `${T} 보이는 것` }, { do: `${T} 하는 일`, see: `${T} 보이는 것` }], notes },
+        { kind: 'closing', title: `${T} 결론 한 문장`, asks: [{ what: `${T} 무엇`, who: `${T} 누구`, deadline: `${T} 기한` }], notes },
+      ]
+    : [
+        { kind: 'problem', title: `${T} 결론 한 문장`, visual: big('건'), notes },
+        { kind: 'evidence', title: `${T} 결론 한 문장`, visual: { type: 'flow', nodes: [{ label: `${T}` }, { label: `${T}` }, { label: `${T}` }] } },
+        { kind: 'demo', title: `${T} 결론 한 문장`, steps: [{ do: `${T} 하는 일`, see: `${T} 보이는 것` }, { do: `${T} 하는 일`, see: `${T} 보이는 것` }] },
+        { kind: 'verify', title: `${T} 결론 한 문장`, visual: big('개') },
+        { kind: 'ask', title: `${T} 결론 한 문장`, asks: [{ what: `${T} 무엇`, who: `${T} 누구`, deadline: `${T} 기한` }] },
+      ];
+  return { ...head, slides, risks: [], mitigations: {}, notesFor: {} };
 }
 
-function loadCtx(dir) {
+export function loadCtx(dir) {
   const root = fs.realpathSync(dir);
   const r = (rel) => {
     const p = path.join(dir, rel);
@@ -571,15 +875,21 @@ export function checkPitch(dir) {
   if (!fs.existsSync(fp)) return ['넘침 검사 기록 없음 — pitch-fit.mjs 실행'];
   const fit = JSON.parse(fs.readFileSync(fp, 'utf8'));
   if (fit.sha !== sha(html)) return ['넘침 검사 기록이 지금 HTML 의 것이 아님 — pitch-fit.mjs 로 다시 검사'];
-  return fit.errors ?? ['넘침 검사 기록에 errors 없음 — pitch-fit.mjs 로 다시 검사'];
+  if (!Array.isArray(fit.errors)) return ['넘침 검사 기록에 errors 없음 — pitch-fit.mjs 로 다시 검사'];
+  if (fit.errors.length) return fit.errors;
+  const sp = path.join(dir, 'pitch', 'script.md');
+  if (!fs.existsSync(sp)) return ['pitch/script.md 없음 — pitch.mjs 로 다시 렌더'];
+  if (fs.readFileSync(sp, 'utf8') !== renderScript(doc, ctx)) return ['pitch/script.md 를 그린 뒤 원천이 바뀜(또는 손으로 고침) — pitch.json 의 notes 를 고치고 pitch.mjs 로 다시 렌더'];
+  return [];
 }
 
 function main() {
   const args = process.argv.slice(2);
   const cmd = ['init', 'check'].includes(args[0]) ? args.shift() : 'render';
   const dir = args[0];
-  if (!dir) {
-    console.error('usage: pitch.mjs [init|check] <projectDir>');
+  const frame = args[1] ?? 'customer';
+  if (!dir || (cmd === 'init' && !FRAMES[frame])) {
+    console.error('usage: pitch.mjs init <projectDir> [customer|internal] · pitch.mjs [check] <projectDir>');
     process.exit(64);
   }
   const pp = path.join(dir, '.fde', 'pitch.json');
@@ -589,8 +899,8 @@ function main() {
       return;
     }
     fs.mkdirSync(path.dirname(pp), { recursive: true });
-    fs.writeFileSync(pp, JSON.stringify(skeleton(), null, 2) + '\n');
-    console.log(`생성: ${pp} — "${TODO}" 칸을 모두 채우고, 쓰지 않을 장은 지운다`);
+    fs.writeFileSync(pp, JSON.stringify(skeleton(frame), null, 2) + '\n');
+    console.log(`생성(${FRAMES[frame].name}): ${pp} — "${TODO}" 칸을 모두 채우고, 쓰지 않을 장은 지운다`);
     return;
   }
   if (cmd === 'check') {
@@ -617,7 +927,8 @@ function main() {
   }
   fs.mkdirSync(path.join(dir, 'pitch'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'pitch', 'index.html'), renderSlides(p, ctx));
-  console.log(`렌더 완료: ${path.join(dir, 'pitch', 'index.html')}`);
+  fs.writeFileSync(path.join(dir, 'pitch', 'script.md'), renderScript(p, ctx));
+  console.log(`렌더 완료: ${path.join(dir, 'pitch', 'index.html')} · 대본 ${path.join(dir, 'pitch', 'script.md')}`);
   console.log(`다음: node pitch-fit.mjs ${dir} (넘침 검사)`);
 }
 

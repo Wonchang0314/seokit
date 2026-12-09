@@ -57,6 +57,7 @@ function measure() {
     for (const el of s.querySelectorAll('.main *')) {
       if (el.closest('svg') && el.tagName !== 'svg') continue;
       const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) continue; // style·숨긴 요소
       w = Math.max(w, r.right - main.right, main.left - r.left);
       h = Math.max(h, r.bottom - main.bottom, main.top - r.top);
     }

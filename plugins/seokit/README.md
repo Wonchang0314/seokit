@@ -56,7 +56,7 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | fde-decision | `decisions/NNNN-<slug>.md` → `.fde/decisions.json`(생성물) |
 | fde-handoff | `HANDOFF.md` · `HANDOFF-log.md` · 일회용 세션 넘김 문서(OS 임시 폴더) |
 | fde-report | `report/<이름>/` — `card.md`(청중·의도·구조) · `v1.md, v2.md …`(옛 버전을 지우지 않음) · `review-N.md`(되말하기 · 차이 하나 · 고칠 것 하나) |
-| fde-pitch | `pitch/index.html` — 어떤 과제든 같은 모양의 5초 슬라이드 |
+| fde-pitch | `pitch/index.html` · `pitch/script.md` — 청중별 고정 틀(고객사용 · 내부 검토용)의 5초 슬라이드와 대본 |
 | fde | 지휘자 — 파일을 쓰지 않는다("진행" 뒤의 `spec.mjs done` 완료 표시만 예외) |
 | writing-tests | 테스트 쓰는 법(순서 · 잡는 고장 · 진짜 코드) — 테스트를 쓸 때 참고 |
 | writing-code | 코드 쓰는 법(범위 · 구조 · 근본 원인 · TypeScript · React) — 코드를 쓸 때 참고 |
@@ -84,9 +84,9 @@ FDE 과제(컨설팅 + 개발)를 진행하면서 **"무엇을 위해 하나 · 
 | `status.mjs` | 지휘자가 읽는 상태: FRAME · 모듈별 단계(합의·구현·검증·완료) · HANDOFF · 임시 결정 · 다음 한 걸음 |
 | `spec.mjs` | 모듈 스펙 `new` · `check`(규칙 ↔ 흐름도 · 결정 참조) · `tests`(모듈 완료 전: check + 규칙마다 테스트가 있나) · `done`(tests 통과 시 완료 표시) |
 | `handoff.mjs` | 게시판 `init` · `check`(길이 · 인용 · 경로 · 결정 참조) · `session`(일회용 넘김 경로) |
-| `pitch.mjs` | 슬라이드 `init`(빈 틀) · 검증 → `pitch/index.html` · `check` |
+| `pitch.mjs` | 슬라이드 `init <dir> [customer\|internal]`(빈 틀) · 검증 → `pitch/index.html` + `pitch/script.md` · `check` |
 | `pitch-data.mjs` | 슬라이드 수치: CSV 의 파일·열·집계 → 값 |
-| `report.mjs` | 보고 메모 `new` · `check`(형식) · `reader`(독자 꾸러미, `--pitch` 는 슬라이드 제목) · `review` · `next` |
+| `report.mjs` | 보고 메모 `new` · `check`(형식) · `reader`(독자 꾸러미, `--pitch` 는 슬라이드 제목과 화면 글) · `review` · `next` |
 | `pitch-fit.mjs` | headless Chrome 으로 장마다 넘침·작은 글자·겹침 측정 |
 
 규격: `references/layout.md`(문서 셋·과제 폴더), `references/pitch-schema.md`, `references/report-standard.md`(보고 기준 — fde-report·fde-pitch 공통).
@@ -100,6 +100,8 @@ node --test 'plugins/seokit/scripts/*.test.mjs' 'plugins/seokit/hooks/*.test.mjs
 ```
 
 ## 바뀐 것 (2026-12)
+
+- `fde-pitch` 가 `fde-pitch/4` 가 됐다. 고객사 앞 PT 를 직접 고친 기준(슬라이드 글자는 최소로, 말할 것은 대본으로)을 옮겼다. 청중이 고객사면 표지 → 회사 → 문제 → 해결 → 시연 → 마무리 틀을 쓰고 부록은 두지 않는다 — 결정 원문·임시 결정·남은 위험은 대본 끝 "발표 전 숙지" 칸에 실려 발표자가 말로 전한다(`docs/decisions/0001`·`0002`). 옛 틀은 `frame: internal`. 설명(`body`)은 예외(`reason` 필수)가 됐고, 출처 줄·추정 표시·장 종류 라벨은 화면에서 빠져 대본(`pitch/script.md`: 말할 것 · 질문 대비 · 근거)으로 갔다. 강조색은 고객 색 하나(`blocked` 삭제)이고 제목 위에는 쓰지 않는다. 새 시각 요소: `pain`(큰 숫자 + 아픈 칸만 강조색) · `change`(클릭마다 한 단계 전후) · `logos`(`brand.json` 의 채널 로고 세트) · 시연 `shots`(캡처 전체 + 포커스 + 돋보기 카드). 독자 꾸러미(`report.mjs reader --pitch`)는 제목과 화면 글을 함께 준다.
 
 - **플러그인을 하나로 합쳤다** (`seokit-dev` + `seokit-consulting` → `seokit`). 실제 일은 컨설팅과 개발이 섞여 있어 나눌 이유가 없었다. 개발 쪽은 최소로 줄였다.
   - 뺀 것: `tdd`·`review-loop`(기계 검사는 그냥 돌리고 그 통과가 게이트), `code-reviewer` agent(Claude Code 기본 `/code-review` 를 쓴다), 문서 동기화 훅(`rules.md` 한 문장으로 충분했다), `update-docs`·`init`·`explain-diff-notion`·`code-rules`·`typescript-best-practice`(필요한 것만 `writing-code` 로 줄여 옮김).

@@ -306,18 +306,14 @@ export async function pitchPacket(dir) {
   const pp = path.join(dir, '.fde', 'pitch.json');
   if (!fs.existsSync(pp)) throw new Error(`${pp} 없음`);
   const p = JSON.parse(fs.readFileSync(pp, 'utf8'));
-  const { buildDeck } = await import('./pitch.mjs');
-  const { body } = buildDeck(p, { decisions: loadDecisions(dir) });
-  const lines = body.flatMap((s, i) => [
-    `${i + 1}. ${s.title}`,
-    ...(s.view === 'ask' ? (s.asks ?? []).map((a) => `   - ${a.what} · ${a.who} · ${a.deadline}`) : []),
-  ]);
-  return `# 독자 꾸러미 — 발표 슬라이드의 제목만 순서대로 받는다
+  const { deckScreen, loadCtx } = await import('./pitch.mjs');
+  const lines = deckScreen(p, loadCtx(dir)).flatMap((s) => [`${s.n}. ${s.title}`, ...(s.text ? [`   화면: ${s.text}`] : [])]);
+  return `# 독자 꾸러미 — 발표 슬라이드의 제목과 화면 글을 순서대로 받는다(발표자가 말로 할 대본은 받지 않는다)
 
 ## 당신(청중)
 - 누구: ${p.audience ?? '(미상)'}
 
-## 슬라이드 제목
+## 슬라이드
 ${lines.join('\n')}
 `;
 }

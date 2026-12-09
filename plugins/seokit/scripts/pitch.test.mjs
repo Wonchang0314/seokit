@@ -1,12 +1,13 @@
-// fde-pitch/3 — 공통 프레임 · 5초 기준 · 자동 장 · 15장 상한 · CSV 계산 · 넘침 기록 테스트
+// fde-pitch/4 — 공통 프레임 · 5초 기준 · 자동 장 · 15장 상한 · CSV 계산 · 넘침 기록 테스트
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validatePitch, buildDeck, renderSlides, splitVerbatim, checkPitch, skeleton, sha, BODY_SLIDE_MAX } from './pitch.mjs';
+import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, sha, BODY_SLIDE_MAX } from './pitch.mjs';
 import { parseCsv, compute } from './pitch-data.mjs';
 import { judgeFit } from './pitch-fit.mjs';
+import { pitchPacket } from './report.mjs';
 
 const dec = (id, why = '발주 파일이 나간 뒤에는 되돌릴 수 없다.') => ({
   id, kind: 'judgment', status: 'done', question: `${id} 언제 막나`, choice: '발주 직전', why, evidenceIds: ['00002'],
@@ -21,10 +22,10 @@ const mkctx = (decisions = [dec('D0001')], over = {}) => ({
 const flow = { type: 'flow', nodes: [{ label: '주문' }, { label: '검수' }, { label: '발주' }], block: { after: 1, reason: '중복 차단' } };
 const num = (o = {}) => ({ type: 'number', items: [{ label: '하루 수작업', text: '6', unit: '시간', source: '00002', ...o }] });
 const mk = (over = {}) => ({
-  schema: 'fde-pitch/3', title: 't', company: '예시', audience: '운영팀장',
+  schema: 'fde-pitch/4', frame: 'internal', title: 't', company: '예시', audience: '운영팀장',
   sources: { '00002': '운영팀 인터뷰 — 9채널 주문을 매일 6시간 손으로 합친다' },
   slides: [
-    { kind: 'problem', title: '아침마다 6시간을 손으로 합친다', visual: num(), body: { text: '9채널 엑셀을 매일 취합', source: '00002' } },
+    { kind: 'problem', title: '아침마다 6시간을 손으로 합친다', visual: num(), body: { text: '9채널 엑셀을 매일 취합', reason: '그림 읽기', source: '00002' } },
     { kind: 'evidence', title: '주문의 절반이 A 채널에서 온다', visual: { type: 'bar', data: { file: 'seed/o.csv', op: 'sum', column: 'amt', groupBy: 'ch' } } },
     { kind: 'demo', title: '중복 주문은 발주에서 빠진다', steps: [{ route: '#/m1', do: '주문을 올린다', see: '중복이 막힌다' }, { route: '#/m1', do: '발주한다', see: '막힌 건이 빠진다' }] },
     { kind: 'ask', title: '쿠폰 부담 주체를 정해 주세요', asks: [{ what: '쿠폰 부담 주체', who: '재경팀장', deadline: '12/3' }] },
@@ -55,8 +56,8 @@ test('검증 장은 직접 쓰는 시각 장이고, 품의서·추적표·체크
   assert.doesNotMatch(renderSlides(p, mkctx()), /품의서|analysis\.md|체크아웃/);
 });
 
-test('옛 규격 fde-pitch/2 는 다시 쓰라는 안내와 함께 거부', () => {
-  assert.match(errs(mk({ schema: 'fde-pitch/2' })), /fde-pitch\/3.*다시 작성/);
+test('옛 규격 fde-pitch/3 은 다시 쓰라는 안내와 함께 거부', () => {
+  assert.match(errs(mk({ schema: 'fde-pitch/3' })), /fde-pitch\/4.*다시 작성/);
 });
 
 test('빈 틀은 채우기 전에는 렌더되지 않는다', () => {
@@ -154,7 +155,7 @@ test('숫자: CSV 밖 값은 sources 에 적은 그 자료의 문장에 실제�
   assert.match(errs(p), /8.*00002.*없음/);
   p.slides[0].visual = num({ text: '8', source: '추정' });
   assert.equal(errs(p), '');
-  assert.match(renderSlides(p, mkctx()), /추정/);
+  assert.match(renderScript(p, mkctx()), /추정/);
   p.slides[0].visual = num({ source: '00099' });
   assert.match(errs(p), /00099.*찾을 수 없음/);
 });
@@ -241,6 +242,7 @@ test('check: 렌더·넘침 기록이 없거나 옛것이면 실패, 원천이 �
   w('.fde/pitch-fit.json', { sha: sha(html), errors: ['3장 넘침'] });
   assert.match(chk(), /3장 넘침/);
   w('.fde/pitch-fit.json', { sha: sha(html), errors: [] });
+  w('pitch/script.md', renderScript(mk(), mkctx()));
   assert.equal(chk(), '');
   w('seed/o.csv', CSV + 'C,1,9\n');
   assert.match(chk(), /원천이 바뀜/);
@@ -251,4 +253,314 @@ test('데이터 파일은 과제 폴더 밖을 읽지 못한다', () => {
   const p = mk();
   p.slides[1].visual.data.file = '../../etc/x.csv';
   assert.match(errs(p), /과제 폴더/);
+});
+
+// ── 기준 문서(발표자료-기준.md) 규칙: PT-1 ~ PT-13 ─────────────────────────
+const screenOf = (html) => html.replace(/<aside class="notes">[\s\S]*?<\/aside>/g, '');
+const topsOf = (html) => [...html.matchAll(/<div class="top[^"]*">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+
+test('PT-1 본문은 예외 — reason(그림 읽기|정리 화면) 없는 body 는 거부하고, reason 은 화면에 나오지 않는다', () => {
+  const p = mk();
+  delete p.slides[0].body.reason;
+  assert.match(errs(p), /body\.reason/);
+  p.slides[0].body.reason = '설명';
+  assert.match(errs(p), /그림 읽기\|정리 화면/);
+  p.slides[0].body.reason = '그림 읽기';
+  assert.equal(errs(p), '');
+  assert.doesNotMatch(screenOf(renderSlides(p, mkctx())), /그림 읽기/);
+});
+
+test('PT-1 빈 틀은 본문 없이 시작한다', () => {
+  for (const frame of ['customer', 'internal']) assert.ok(skeleton(frame).slides.every((s) => !s.body), frame);
+});
+
+test('PT-2 화면에는 출처 줄·추정 표시가 없고, 둘 다 대본의 근거로 간다', () => {
+  const p = mk();
+  p.slides[0].visual = num({ text: '8', source: '추정' });
+  const html = renderSlides(p, mkctx());
+  const screen = screenOf(html);
+  assert.doesNotMatch(screen, /출처|추정|class="src"|운영팀 인터뷰|seed\/o\.csv/);
+  const script = renderScript(p, mkctx());
+  for (const t of ['추정', '운영팀 인터뷰 — 9채널', 'seed/o.csv']) assert.ok(script.includes(t), t);
+});
+
+test('PT-3 장 종류 라벨(문제·근거·결정…)을 붙이지 않고, section 은 회색 머리말로만 쓴다', () => {
+  const p = mk();
+  p.slides[0].section = '01 회사와 문제';
+  const tops = topsOf(renderSlides(p, mkctx()));
+  assert.ok(tops.length > 4);
+  for (const t of tops) assert.doesNotMatch(t, />\s*(부록 · )?(문제|근거|결정|데모|검증|위험|요청)( \d+\/\d+)?\s*</);
+  assert.match(tops[0], /<span class="sec">01 회사와 문제<\/span>/);
+  p.slides[0].section = '가'.repeat(21);
+  assert.match(errs(p), /section 은 1~20자/);
+});
+
+test('PT-4 강조색은 고객 색 하나 — accent 가 없으면 color, blocked 는 거부, 기본 빨강 없음', () => {
+  const rootCss = (brand) => renderSlides(mk(), mkctx(undefined, brand ? { brand } : {})).match(/:root\{[^}]*\}/)[0];
+  assert.match(rootCss({ name: 'A', color: '#1D4ED8' }), /--accent:#1D4ED8/);
+  assert.doesNotMatch(rootCss(), /#BD2226|--blocked/i);
+  assert.match(errs(mk(), mkctx(undefined, { brand: { name: 'A', color: '#1D4ED8', blocked: '#BD2226' } })), /brand\.blocked/);
+});
+
+test('PT-4 제목 위 머리말에는 강조색·브랜드 색 글자가 없다', () => {
+  const html = renderSlides(mk(), mkctx(undefined, { brand: { name: 'A', color: '#1D4ED8' } }));
+  for (const sec of sectionsOf(html).filter((x) => !['cover', 'closing'].includes(x.kind))) for (const t of topsOf(sec.html)) for (const c of t.matchAll(/class="([^"]+)"/g)) assert.ok(['sec', 'brand', 'brand-logo'].includes(c[1]), c[1]);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  for (const rule of style.match(/[^{}]*\{[^{}]*\}/g)) {
+    if (/\.(top|sec|brand)\b/.test(rule.split('{')[0])) assert.doesNotMatch(rule, /var\(--(accent|brand)\)/, rule);
+  }
+});
+
+test('PT-13 notes 는 말할 것·질문 대비·근거로 나눈다 — 문자열 notes 는 거부', () => {
+  const p = mk();
+  p.slides[0].notes = '그냥 메모';
+  assert.match(errs(p), /notes 는 \{ say, qa, basis \}/);
+  p.slides[0].notes = { say: '매일 아침 이 일을 합니다', qa: ['왜 6시간인가 → 운영팀 인터뷰'] };
+  assert.equal(errs(p), '');
+  assert.match(errs(mk({ notesFor: { D0001: '문자열' } })), /notesFor\.D0001.*say/);
+});
+
+test('PT-13 말할 것에는 내부 번호(D0001·T500003)를 쓰지 않는다 — 질문 대비에서만', () => {
+  const p = mk();
+  p.slides[0].notes = { say: 'D0141 에 따라 이렇게 했습니다' };
+  assert.match(errs(p), /내부 번호 D0141/);
+  p.slides[0].notes = { say: '이렇게 정했습니다', qa: ['근거 결정 D0141 · 시험 T500003'] };
+  assert.equal(errs(p), '');
+});
+
+test('PT-13 script.md: 장마다 말할 것·질문 대비·근거 칸, 렌더하면 생기고 다르면 check 실패', () => {
+  const p = mk();
+  p.slides[0].notes = { say: '매일 아침 이 일을 합니다', qa: ['왜 6시간인가 → 인터뷰'] };
+  const md = renderScript(p, mkctx());
+  assert.match(md, /## 1\. 아침마다 6시간을 손으로 합친다\n\n### 말할 것\n\n매일 아침 이 일을 합니다\n\n### 질문 대비\n\n- 왜 6시간인가 → 인터뷰\n\n### 근거\n\n- 00002 — 운영팀 인터뷰/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pitch-'));
+  for (const d of ['.fde', 'pitch', 'seed']) fs.mkdirSync(path.join(dir, d));
+  fs.writeFileSync(path.join(dir, 'seed/o.csv'), CSV);
+  fs.writeFileSync(path.join(dir, '.fde/decisions.json'), JSON.stringify({ decisions: [dec('D0001')] }));
+  fs.writeFileSync(path.join(dir, '.fde/pitch.json'), JSON.stringify(p));
+  const html = renderSlides(p, mkctx());
+  fs.writeFileSync(path.join(dir, 'pitch/index.html'), html);
+  fs.writeFileSync(path.join(dir, '.fde/pitch-fit.json'), JSON.stringify({ sha: sha(html), errors: [] }));
+  assert.match(checkPitch(dir).join('\n'), /script\.md 없음/);
+  fs.writeFileSync(path.join(dir, 'pitch/script.md'), md.replace('매일', '가끔'));
+  assert.match(checkPitch(dir).join('\n'), /script\.md.*다시 렌더/);
+  fs.writeFileSync(path.join(dir, 'pitch/script.md'), md);
+  assert.equal(checkPitch(dir).join('\n'), '');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('PT-12 독자 꾸러미: 장마다 제목과 화면에 보이는 글을 주고, 대본은 주지 않는다', async () => {
+  const p = mk();
+  p.slides[0].notes = { say: '대본에만 있는 말', qa: ['질문 대비에만 있는 말'] };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pitch-'));
+  for (const d of ['.fde', 'seed']) fs.mkdirSync(path.join(dir, d));
+  fs.writeFileSync(path.join(dir, 'seed/o.csv'), CSV);
+  fs.writeFileSync(path.join(dir, '.fde/pitch.json'), JSON.stringify(p));
+  const out = await pitchPacket(dir);
+  for (const t of ['아침마다 6시간을 손으로 합친다', '하루 수작업', '6시간', '9채널 엑셀을 매일 취합', '주문을 올린다', '쿠폰 부담 주체 · 재경팀장']) assert.ok(out.includes(t), t);
+  for (const t of ['대본에만 있는 말', '질문 대비에만', '운영팀 인터뷰']) assert.ok(!out.includes(t), t);
+  fs.rmSync(dir, { recursive: true });
+});
+
+const cmk = (over = {}) => ({
+  schema: 'fde-pitch/4', frame: 'customer', title: '주문 한 건, 다시 적지 않게', project: 'CNTV 플러스 OMS 구축', subtitle: '인턴 1기 중간 점검 PT',
+  company: '예시', audience: '고객사 운영팀장',
+  sources: { '00002': '운영팀 인터뷰 — 9채널 주문을 매일 6시간 손으로 합친다' },
+  slides: [
+    { kind: 'company', section: '01 회사와 문제', title: '9개 채널 주문을 한 팀이 받는다', visual: num({ label: '채널', text: '9', unit: '개' }) },
+    { kind: 'problem', section: '01 회사와 문제', title: '아침마다 6시간을 손으로 합친다', visual: num() },
+    { kind: 'solution', section: '02 해결', title: '같은 숫자를 다시 적지 않는다', visual: flow },
+    { kind: 'demo', section: '03 시연', title: '중복 주문은 발주에서 빠진다', steps: [{ do: '주문을 올린다', see: '중복이 막힌다' }, { do: '발주한다', see: '막힌 건이 빠진다' }] },
+    { kind: 'closing', title: '다음 점검까지 두 가지를 정해 주세요', asks: [{ what: '쿠폰 부담 주체', who: '재경팀장', deadline: '12/17' }] },
+  ],
+  ...over,
+});
+const sectionsOf = (html) => [...html.matchAll(/<section class="slide[^"]*" data-i="\d+" data-kind="([a-z-]+)"[^>]*>([\s\S]*?)<\/section>/g)].map((m) => ({ kind: m[1], html: m[2] }));
+
+test('PT-5 frame 은 customer|internal 중 하나를 꼭 적는다', () => {
+  assert.match(errs(mk({ frame: undefined })), /frame 은 customer\|internal/);
+  assert.equal(errs(cmk()), '');
+});
+
+test('PT-5 고객사용 틀: 표지 → 회사 → 문제 → 해결 → 시연 → 마무리, 부록은 없다(0002)', () => {
+  const ds = [dec('D0001'), prov('D0003')];
+  const d = buildDeck(cmk(), mkctx(ds));
+  assert.deepEqual([...new Set(d.body.map((s) => s.kind))], ['cover', 'company', 'problem', 'solution', 'demo', 'closing']);
+  assert.equal(d.appendix.length, 0);
+  const html = renderSlides(cmk({ risks: [{ text: '채널 엑셀 양식이 바뀔 수 있다' }] }), mkctx(ds));
+  assert.doesNotMatch(screenOf(html), /부록|data-kind="(decision|risk|verify)"|재경팀 회신|발주 파일이 나간 뒤/);
+});
+
+test('PT-5 고객사용 틀: 결정 원문·임시 결정·남은 위험은 대본 끝 "발표 전 숙지" 칸에 빠짐없이 실린다', () => {
+  const ds = [dec('D0001', '내 문장 <그대로> & 끝.'), ...Array.from({ length: 11 }, (_, i) => dec(`D${String(i + 2).padStart(4, '0')}`)), prov('D0099')];
+  const c = cmk({ risks: [{ text: '채널 엑셀 양식이 바뀔 수 있다', plan: '양식 검사로 멈춘다' }], notesFor: { D0001: { say: '되돌릴 수 없어서 발주 직전에 막습니다' } } });
+  assert.equal(errs(c, mkctx(ds)), '');
+  const md = renderScript(c, mkctx(ds));
+  const brief = md.slice(md.indexOf('## 발표 전 숙지'));
+  assert.ok(md.includes('## 발표 전 숙지'), '숙지 칸');
+  assert.match(brief, /> 내 문장 <그대로> & 끝\./);
+  assert.equal((brief.match(/^### D\d{4} /gm) ?? []).length, 12, '확정 결정 전부');
+  for (const t of ['D0099', '판매자 부담', '재경팀 회신', 'R1', '채널 엑셀 양식이 바뀔 수 있다', '양식 검사로 멈춘다', '되돌릴 수 없어서 발주 직전에 막습니다']) assert.ok(brief.includes(t), t);
+  assert.match(errs(cmk({ featured: ['D0001'] }), mkctx(ds)), /featured/);
+});
+
+test('PT-5 고객사용 틀에는 검증(verify) 장을 쓰지 않는다 — 검증 결과는 notes.qa 로', () => {
+  const c = cmk();
+  c.slides.splice(4, 0, { kind: 'verify', title: '경계값 12개를 모두 통과했다', visual: num({ text: '12', source: '추정' }) });
+  assert.match(errs(c), /verify.*고객사용.*notes\.qa/);
+});
+
+test('PT-5 틀마다 쓸 수 있는 장이 다르다 — 고객사용에 근거·요청, 내부용에 회사·해결·마무리를 쓰면 안내와 함께 거부', () => {
+  const c = cmk();
+  c.slides.splice(1, 0, { kind: 'evidence', title: '주문의 절반이 A 채널에서 온다', visual: num() });
+  c.slides.push({ kind: 'ask', title: '쿠폰 부담 주체를 정해 주세요', asks: [{ what: 'x', who: 'y', deadline: 'z' }] });
+  const e = errs(c);
+  assert.match(e, /evidence.*고객사용.*회사·문제 장 대본/);
+  assert.match(e, /ask.*closing/);
+  const p = mk();
+  p.slides.unshift({ kind: 'company', title: '9개 채널 주문을 한 팀이 받는다', visual: num() });
+  assert.match(errs(p), /company.*내부 검토용/);
+});
+
+test('PT-5 고객사용 틀은 project 가 필요하고, 표지·마무리 상단은 강조색 프로젝트 이름으로 같다', () => {
+  assert.match(errs(cmk({ project: undefined })), /project/);
+  assert.match(errs(cmk({ subtitle: '가'.repeat(21) })), /subtitle/);
+  const html = renderSlides(cmk(), mkctx(undefined, { brand: { name: 'A', color: '#1D4ED8' } }));
+  const ss = sectionsOf(html);
+  const top = (k) => topsOf(ss.find((x) => x.kind === k).html)[0];
+  assert.match(top('cover'), /<span class="proj">CNTV 플러스 OMS 구축<\/span>/);
+  assert.equal(top('cover'), top('closing'));
+  assert.match(html.match(/<style>([\s\S]*?)<\/style>/)[1], /\.proj\{[^}]*color:var\(--accent\)/);
+  assert.match(ss[0].html, /인턴 1기 중간 점검 PT/);
+});
+
+test('PT-5 마무리 장은 요청 없이도 되고, 있으면 무엇·누구·기한', () => {
+  const c = cmk();
+  delete c.slides.at(-1).asks;
+  assert.equal(errs(c), '');
+  c.slides.at(-1).asks = [{ what: '', who: 'y', deadline: 'z' }];
+  assert.match(errs(c), /asks\[0\]\.what/);
+  const c2 = cmk();
+  c2.slides = c2.slides.filter((s) => s.kind !== 'closing');
+  assert.match(errs(c2), /마무리\(closing\)/);
+});
+
+const pain = (o = {}) => ({ type: 'pain', number: { text: '×6', source: '00002' }, strip: [{ label: '가져오기', count: 1 }, { label: '다시 적기', count: 5, pain: true }], ...o });
+const visualOf = (html, kind = 'problem') => sectionsOf(html).find((x) => x.kind === kind).html.match(/<div class="main">([\s\S]*?)<\/div>\n<div class="foot/)[1];
+
+test('PT-7 페인 포인트: 큰 숫자 하나 + 단계 띠, 아픈 칸만 강조색, 화살표·번호 없음', () => {
+  const c = cmk();
+  c.slides[1].visual = pain();
+  assert.equal(errs(c), '');
+  const v = visualOf(renderSlides(c, mkctx()));
+  assert.equal((v.match(/class="cell hot"/g) ?? []).length, 5);
+  assert.equal((v.match(/class="cell"/g) ?? []).length, 1);
+  assert.equal((v.match(/class="big"/g) ?? []).length, 1);
+  assert.doesNotMatch(v, /→|class="no"|class="arr/);
+  const style = renderSlides(c, mkctx()).match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.match(style, /\.cell\.hot\{[^}]*background:var\(--accent\)/);
+  assert.match(style, /\.pain \.big b\{[^}]*color:var\(--accent\)/);
+});
+
+test('PT-7 페인 포인트 검사: 숫자 출처, 띠 2~4묶음·칸 10개 이하, 아픈 묶음과 아닌 묶음이 모두 있어야', () => {
+  const at = (v) => { const c = cmk(); c.slides[1].visual = v; return errs(c); };
+  assert.match(at(pain({ number: { text: '×8', source: '00002' } })), /8.*00002.*없음/);
+  assert.match(at(pain({ strip: [{ label: '다시 적기', count: 5, pain: true }] })), /2~4묶음/);
+  assert.match(at(pain({ strip: [{ label: '가져오기', count: 6 }, { label: '다시 적기', count: 5, pain: true }] })), /10칸/);
+  assert.match(at(pain({ strip: [{ label: '가져오기', count: 1 }, { label: '다시 적기', count: 5 }] })), /pain/);
+  assert.match(at(pain({ strip: [{ label: '가'.repeat(9), count: 1 }, { label: '다시 적기', count: 5, pain: true }] })), /label 은 1~8자/);
+});
+
+const change = (o = {}) => ({ type: 'change', steps: [
+  { name: '주문 자동 수집', before: '채널마다 엑셀 내려받기', after: '한곳에 자동으로 모인다' },
+  { name: '발주서 자동 작성', before: '공급처 양식에 옮겨 적기', after: '양식대로 바로 만들어진다' },
+], ...o });
+
+test('PT-8 전후 비교: 클릭마다 한 단계(예전 방식 취소선 → ↓ → 새 방식), 마지막에 전체 흐름', () => {
+  const c = cmk();
+  c.slides[2].visual = change();
+  assert.equal(errs(c), '');
+  const html = renderSlides(c, mkctx());
+  const fr = sectionsOf(html).filter((x) => x.kind === 'solution');
+  assert.equal(fr.length, 3);
+  assert.match(fr[0].html, /주문 자동 수집/); assert.doesNotMatch(fr[0].html.replace(/<aside[\s\S]*<\/aside>/, ''), /발주서 자동 작성/);
+  assert.match(fr[0].html, /<s>채널마다 엑셀 내려받기<\/s>[\s\S]*↓[\s\S]*한곳에 자동으로 모인다/);
+  assert.match(fr[2].html, /주문 자동 수집[\s\S]*→[\s\S]*발주서 자동 작성/);
+  const page = (h) => h.match(/<div class="foot small"><span>([^<]+)<\/span>/)[1];
+  assert.ok(fr.every((x) => page(x.html) === page(fr[0].html)), '클릭 단계는 같은 쪽 번호');
+  assert.equal(buildDeck(c, mkctx()).body.filter((s) => s.kind === 'solution').length, 1, '장 수는 한 장으로 센다');
+  assert.equal(renderScript(c, mkctx()).match(/## \d+\. 같은 숫자를 다시 적지 않는다/g).length, 1);
+});
+
+test('PT-8 지금/이제 라벨 금지, 이름 10자·전후 18자, 1~5단계', () => {
+  const at = (v) => { const c = cmk(); c.slides[2].visual = v; return errs(c); };
+  assert.match(at(change({ steps: [{ name: '주문 자동 수집', before: '지금: 엑셀', after: '이제: 자동' }] })), /지금\/이제/);
+  assert.match(at(change({ steps: [{ name: '가'.repeat(11), before: 'a', after: 'b' }] })), /name 는 1~10자/);
+  assert.match(at(change({ steps: [{ name: 'a', before: '가'.repeat(19), after: 'b' }] })), /before 는 1~18자/);
+  assert.match(at(change({ steps: [] })), /1~5단계/);
+});
+
+const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>');
+const logoCtx = (over = {}) => mkctx(undefined, {
+  readFile: (f) => (f === 'seed/o.csv' ? Buffer.from(CSV) : /^design\/.*\.svg$/.test(f) ? SVG : null),
+  brand: { name: 'CNTV', color: '#BD2226', logo: 'design/logo.svg', channels: [
+    { name: '쿠팡', logo: 'design/coupang.svg' }, { name: '자사몰', logo: 'design/cafe24.svg', assumed: '카페24 로고로 가정' }] },
+  ...over,
+});
+
+test('PT-9 로고 묶음: 이름 대신 같은 모양의 로고 타일, 마우스를 올리면 이름', () => {
+  const c = cmk();
+  c.slides[0].visual = { type: 'logos', items: ['쿠팡', '자사몰', 'CNTV'] };
+  assert.equal(errs(c, logoCtx()), '');
+  const v = visualOf(renderSlides(c, logoCtx()), 'company');
+  const tiles = [...v.matchAll(/<div class="tile"><img alt="([^"]+)" title="([^"]+)" src="data:image\/svg\+xml;base64,/g)];
+  assert.deepEqual(tiles.map((m) => [m[1], m[2]]), [['쿠팡', '쿠팡'], ['자사몰', '자사몰'], ['CNTV', 'CNTV']]);
+  assert.doesNotMatch(v.replace(/<img[^>]*>/g, ''), /쿠팡|자사몰/);
+  assert.match(renderScript(c, logoCtx()), /자사몰 로고 — 카페24 로고로 가정/);
+  assert.match(renderSlides(c, logoCtx()), /<span class="brand"><img alt="CNTV" title="CNTV"/);
+});
+
+test('PT-9 확인 안 된 로고는 지어내지 않는다 — brand.channels 에 없거나 파일이 없으면 거부', () => {
+  const c = cmk();
+  c.slides[0].visual = { type: 'logos', items: ['쿠팡', '11번가'] };
+  assert.match(errs(c, logoCtx()), /11번가.*확인한 로고가 없다/);
+  assert.match(errs(c, mkctx()), /11번가.*확인한 로고가 없다/);
+  const bad = logoCtx();
+  bad.brand.channels.push({ name: '11번가', logo: 'design/none.png' });
+  bad.readFile = (f) => (f === 'design/none.png' ? null : /\.svg$/.test(f) ? SVG : null);
+  assert.match(errs(c, bad), /channels\[2\].*파일 없음/);
+  c.slides[0].visual = { type: 'logos', items: [] };
+  assert.match(errs(c, logoCtx()), /1~12개/);
+});
+
+const png = (w, h) => { const b = Buffer.alloc(33); Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+const shotCtx = () => mkctx(undefined, { readFile: (f) => (f === 'seed/o.csv' ? Buffer.from(CSV) : f === 'shots/a.png' ? png(1600, 900) : f === 'shots/b.jpg' ? Buffer.from('x') : null) });
+const shotDeck = (shots) => { const c = cmk(); c.slides[3] = { kind: 'demo', section: '03 시연', title: '주문 한 건이 발주까지 이어진다', shots }; return c; };
+
+test('PT-10 시연: 캡처 전체를 보이고 포커스 자리만 밝게, 그 자리를 확대한 돋보기 카드를 점선으로 잇는다', () => {
+  const c = shotDeck([{ image: 'shots/a.png', focus: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.1 }] }, { image: 'shots/a.png', focus: [{ x: 0.5, y: 0.8, w: 0.3, h: 0.1 }] }]);
+  assert.equal(errs(c, shotCtx()), '');
+  const fr = sectionsOf(renderSlides(c, shotCtx())).filter((x) => x.kind === 'demo');
+  assert.equal(fr.length, 2, '캡처마다 클릭 한 번');
+  const [a, b] = fr.map((x) => x.html);
+  const box = a.match(/<div class="shot" style="width:(\d+)px;height:(\d+)px">/);
+  assert.ok(box && Number(box[1]) <= 1136 && Math.abs(Number(box[1]) / Number(box[2]) - 16 / 9) < 0.01, '화면 전체를 원래 비율로');
+  assert.match(a, /<div class="shot-img"[^>]*background-size:100% 100%/, '전체 화면은 확대하지 않는다');
+  assert.match(a, /<path class="dim" fill-rule="evenodd"/);
+  assert.match(a, /<div class="lens below"/); assert.match(b, /<div class="lens above"/);
+  assert.match(a, /<line class="lead"[^>]*stroke-dasharray/);
+  assert.doesNotMatch(screenOf(a), /\.png|\.jpg/);
+});
+
+test('PT-10 시연 검사: png 만, 포커스 1~2곳(셋 이상이면 가장 중요한 자리만), 칸은 화면 안', () => {
+  const e = (shots) => errs(shotDeck(shots), shotCtx());
+  assert.match(e([{ image: 'shots/b.jpg', focus: [{ x: 0, y: 0, w: 0.1, h: 0.1 }] }]), /png/);
+  assert.match(e([{ image: 'shots/none.png', focus: [{ x: 0, y: 0, w: 0.1, h: 0.1 }] }]), /파일 없음/);
+  const f = { x: 0, y: 0, w: 0.1, h: 0.1 };
+  assert.match(e([{ image: 'shots/a.png', focus: [f, f, f] }]), /가장 중요한 자리만/);
+  assert.match(e([{ image: 'shots/a.png', focus: [{ x: 0.95, y: 0, w: 0.1, h: 0.1 }] }]), /화면 밖/);
+  assert.match(e([]), /shots 는 1~6장/);
+  const both = shotDeck([{ image: 'shots/a.png', focus: [f] }]);
+  both.slides[3].steps = [{ do: 'a', see: 'b' }, { do: 'c', see: 'd' }];
+  assert.match(errs(both, shotCtx()), /steps 와 shots 중 하나만/);
 });
