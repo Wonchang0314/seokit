@@ -98,18 +98,34 @@ test('확정 결정이 하나도 없으면 그 사실을 장으로 보여준다'
   assert.match(JSON.stringify(d.body.filter((s) => s.kind === 'decision')), /확정한 결정이 없다/);
 });
 
-test('15장을 넘으면 대표 결정이 필요하고, 나머지는 부록에 빠짐없이 남고 본문에 외 N건이 뜬다', () => {
+test('PT-5 내부 검토용 틀: 15장을 넘으면 대표 결정이 필요하고, 부록은 없다 — 나머지 결정은 대본 "발표 전 숙지" 칸에 빠짐없이(0003)', () => {
   const c = mkctx(Array.from({ length: 12 }, (_, i) => dec(`D${String(i + 1).padStart(4, '0')}`)));
-  assert.match(errs(mk(), c), /featured/);
+  const e = errs(mk(), c);
+  assert.match(e, /featured/);
+  assert.doesNotMatch(e, /부록/);
   const p = mk({ featured: ['D0001', 'D0002'] });
   assert.equal(errs(p, c), '');
   const d = buildDeck(p, c);
   assert.ok(d.body.length <= BODY_SLIDE_MAX);
-  assert.equal(d.appendix.length, 10);
-  assert.match(renderSlides(p, c), /외 10건/);
+  assert.equal(d.appendix, undefined, '부록 장 목록이 없다');
+  const html = renderSlides(p, c);
+  assert.doesNotMatch(screenOf(html), /부록/);
+  assert.match(screenOf(html), /외 10건/);
+  const md = renderScript(p, c);
+  assert.doesNotMatch(md, /부록/);
+  const brief = md.slice(md.indexOf('## 발표 전 숙지'));
+  assert.ok(md.includes('## 발표 전 숙지'), '숙지 칸');
+  const ids = (brief.match(/^### (D\d{4}) /gm) ?? []).map((x) => x.slice(4, 9));
+  assert.deepEqual(ids, Array.from({ length: 10 }, (_, i) => `D${String(i + 3).padStart(4, '0')}`), '대표 결정 밖 10건만, 빠짐없이');
+  assert.doesNotMatch(brief, /임시 결정과 남은 위험/, '내부 틀의 위험은 화면(위험 장)에 있다');
 });
 
-test('다 들어가는데 featured 로 결정을 부록에 숨기거나, 임시·없는 결정을 고르면 실패', () => {
+test('PT-5 내부 검토용 틀: 결정이 모두 본문에 들어가면 대본에 숙지 칸이 없다(0003)', () => {
+  const c = mkctx([dec('D0001'), dec('D0002')]);
+  assert.doesNotMatch(renderScript(mk(), c), /발표 전 숙지/);
+});
+
+test('다 들어가는데 featured 로 결정을 화면에서 빼거나, 임시·없는 결정을 고르면 실패', () => {
   assert.match(errs(mk({ featured: ['D0001'] }), mkctx([dec('D0001'), dec('D0002')])), /featured 가 필요 없음/);
   const c = mkctx([...Array.from({ length: 12 }, (_, i) => dec(`D${String(i + 1).padStart(4, '0')}`)), prov('D0099')]);
   assert.match(errs(mk({ featured: ['D0099', 'D0077'] }), c), /D0077/);
@@ -289,7 +305,7 @@ test('PT-3 장 종류 라벨(문제·근거·결정…)을 붙이지 않고, sec
   p.slides[0].section = '01 회사와 문제';
   const tops = topsOf(renderSlides(p, mkctx()));
   assert.ok(tops.length > 4);
-  for (const t of tops) assert.doesNotMatch(t, />\s*(부록 · )?(문제|근거|결정|데모|검증|위험|요청)( \d+\/\d+)?\s*</);
+  for (const t of tops) assert.doesNotMatch(t, />\s*(문제|근거|결정|데모|검증|위험|요청)( \d+\/\d+)?\s*</);
   assert.match(tops[0], /<span class="sec">01 회사와 문제<\/span>/);
   p.slides[0].section = '가'.repeat(21);
   assert.match(errs(p), /section 은 1~20자/);
@@ -386,7 +402,7 @@ test('PT-5 고객사용 틀: 표지 → 회사 → 문제 → 해결 → 시연 
   const ds = [dec('D0001'), prov('D0003')];
   const d = buildDeck(cmk(), mkctx(ds));
   assert.deepEqual([...new Set(d.body.map((s) => s.kind))], ['cover', 'company', 'problem', 'solution', 'demo', 'closing']);
-  assert.equal(d.appendix.length, 0);
+  assert.equal(d.appendix, undefined);
   const html = renderSlides(cmk({ risks: [{ text: '채널 엑셀 양식이 바뀔 수 있다' }] }), mkctx(ds));
   assert.doesNotMatch(screenOf(html), /부록|data-kind="(decision|risk|verify)"|재경팀 회신|발주 파일이 나간 뒤/);
 });

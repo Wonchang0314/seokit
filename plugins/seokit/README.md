@@ -101,7 +101,7 @@ node --test 'plugins/seokit/scripts/*.test.mjs' 'plugins/seokit/hooks/*.test.mjs
 
 ## 바뀐 것 (2026-12)
 
-- `fde-pitch` 가 `fde-pitch/4` 가 됐다. 고객사 앞 PT 를 직접 고친 기준(슬라이드 글자는 최소로, 말할 것은 대본으로)을 옮겼다. 청중이 고객사면 표지 → 회사 → 문제 → 해결 → 시연 → 마무리 틀을 쓰고 부록은 두지 않는다 — 결정 원문·임시 결정·남은 위험은 대본 끝 "발표 전 숙지" 칸에 실려 발표자가 말로 전한다(`docs/decisions/0001`·`0002`). 옛 틀은 `frame: internal`. 설명(`body`)은 예외(`reason` 필수)가 됐고, 출처 줄·추정 표시·장 종류 라벨은 화면에서 빠져 대본(`pitch/script.md`: 말할 것 · 질문 대비 · 근거)으로 갔다. 강조색은 고객 색 하나(`blocked` 삭제)이고 제목 위에는 쓰지 않는다. 새 시각 요소: `pain`(큰 숫자 + 아픈 칸만 강조색) · `change`(클릭마다 한 단계 전후) · `logos`(`brand.json` 의 채널 로고 세트) · 시연 `shots`(캡처 전체 + 포커스 + 돋보기 카드). 독자 꾸러미(`report.mjs reader --pitch`)는 제목과 화면 글을 함께 준다.
+- `fde-pitch` 가 `fde-pitch/4` 가 됐다. 고객사 앞 PT 를 직접 고친 기준(슬라이드 글자는 최소로, 말할 것은 대본으로)을 옮겼다. 청중이 고객사면 표지 → 회사 → 문제 → 해결 → 시연 → 마무리 틀을 쓰고 부록은 두지 않는다 — 결정 원문·임시 결정·남은 위험은 대본 끝 "발표 전 숙지" 칸에 실려 발표자가 말로 전한다(`docs/decisions/0001`·`0002`). 옛 틀은 `frame: internal` 이고, 이 틀에도 부록은 없다 — 본문 15장을 넘어 대표 결정(`featured`)에서 빠진 결정은 같은 숙지 칸으로 간다(`0003`). 설명(`body`)은 예외(`reason` 필수)가 됐고, 출처 줄·추정 표시·장 종류 라벨은 화면에서 빠져 대본(`pitch/script.md`: 말할 것 · 질문 대비 · 근거)으로 갔다. 강조색은 고객 색 하나(`blocked` 삭제)이고 제목 위에는 쓰지 않는다. 새 시각 요소: `pain`(큰 숫자 + 아픈 칸만 강조색) · `change`(클릭마다 한 단계 전후) · `logos`(`brand.json` 의 채널 로고 세트) · 시연 `shots`(캡처 전체 + 포커스 + 돋보기 카드). 독자 꾸러미(`report.mjs reader --pitch`)는 제목과 화면 글을 함께 준다.
 
 - **플러그인을 하나로 합쳤다** (`seokit-dev` + `seokit-consulting` → `seokit`). 실제 일은 컨설팅과 개발이 섞여 있어 나눌 이유가 없었다. 개발 쪽은 최소로 줄였다.
   - 뺀 것: `tdd`·`review-loop`(기계 검사는 그냥 돌리고 그 통과가 게이트), `code-reviewer` agent(Claude Code 기본 `/code-review` 를 쓴다), 문서 동기화 훅(`rules.md` 한 문장으로 충분했다), `update-docs`·`init`·`explain-diff-notion`·`code-rules`·`typescript-best-practice`(필요한 것만 `writing-code` 로 줄여 옮김).

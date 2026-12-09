@@ -413,8 +413,8 @@ export function validatePitch(p, ctx) {
 
   if (!e.length) {
     const d = buildDeck(p, ctx);
-    if (p.frame !== 'customer' && p.featured?.length && !d.needFeatured) e.push(`featured 가 필요 없음 — 확정 결정이 모두 본문 ${BODY_SLIDE_MAX}장 안에 들어간다 (결정을 부록으로 빼지 않는다)`);
-    if (d.needFeatured && !p.featured?.length) e.push(`본문 ${d.body.length}장 > ${BODY_SLIDE_MAX}장 — 사용자가 대표 결정을 골라 featured 에 적을 것 (나머지는 부록에 자동 배치)`);
+    if (p.frame !== 'customer' && p.featured?.length && !d.needFeatured) e.push(`featured 가 필요 없음 — 확정 결정이 모두 본문 ${BODY_SLIDE_MAX}장 안에 들어간다 (결정을 화면에서 빼지 않는다)`);
+    if (d.needFeatured && !p.featured?.length) e.push(`본문 ${d.body.length}장 > ${BODY_SLIDE_MAX}장 — 사용자가 대표 결정을 골라 featured 에 적을 것 (나머지는 대본의 "발표 전 숙지" 칸에 자동으로 실린다)`);
     else if (d.body.length > BODY_SLIDE_MAX) e.push(`본문 ${d.body.length}장 > ${BODY_SLIDE_MAX}장 — featured 나 직접 쓴 장을 줄일 것`);
   }
   return e;
@@ -442,7 +442,7 @@ function packRisks(items) {
   return out;
 }
 
-// p + ctx → 실제 장 목록. { body, appendix, needFeatured }
+// p + ctx → 실제 장 목록. { body, needFeatured, brief? } — 어느 틀이든 부록은 없다(0002·0003). 화면에 없는 결정은 brief 로 대본에 간다
 export function buildDeck(p, ctx) {
   const notesFor = p.notesFor ?? {};
   const of = (k) => (p.slides ?? []).filter((s) => s.kind === k);
@@ -467,7 +467,7 @@ export function buildDeck(p, ctx) {
     const closing = of('closing').flatMap((s) => (s.asks?.length ? split(s, 'asks', 'ask') : [{ ...s, view: 'ask', asks: [] }]).map((x) => ({ ...x, ...top })));
     const body = [cover, ...of('company').map(visual), ...of('problem').map(visual), ...of('solution').map(visual), ...of('demo').flatMap(demo), ...closing];
     // 부록은 없다. 결정·위험은 화면 대신 대본 끝의 "발표 전 숙지" 칸으로(renderScript)
-    return { body, appendix: [], needFeatured: false, brief: { decisions: confirmed, risks: items } };
+    return { body, needFeatured: false, brief: { decisions: confirmed, risks: items } };
   }
   const head = [...of('problem').map(visual), ...of('evidence').map(visual)];
   const tail = [
@@ -483,7 +483,8 @@ export function buildDeck(p, ctx) {
   const hidden = feat ? confirmed.filter((d) => !feat.has(d.id)) : [];
   const ds = confirmed.length ? shown.flatMap(decSlides) : none;
   if (hidden.length && ds.length) ds[ds.length - 1] = { ...ds[ds.length - 1], more: hidden.length };
-  return { body: [...head, ...ds, ...tail], appendix: hidden.flatMap(decSlides).map((s) => ({ ...s, appendix: true })), needFeatured };
+  // 대표 결정 밖의 결정은 부록 대신 대본 끝 "발표 전 숙지" 칸으로(0003). 위험은 이 틀에서 화면(위험 장)에 있다
+  return { body: [...head, ...ds, ...tail], needFeatured, ...(hidden.length ? { brief: { decisions: hidden } } : {}) };
 }
 
 // ── 그리기: 1280×720 고정 무대. 화면 크기에는 통째로 맞춰 늘리고 줄인다 ──────────
@@ -641,7 +642,7 @@ function slideParts(s, ctx) {
   if (s.view === 'visual') main = renderVisual(s.visual, ctx, src);
   if (s.view === 'decision') {
     const n = len(s.choice);
-    main = `<div class="choice${n > 34 ? ' long' : n > 18 ? ' mid' : ''}">${esc(s.choice)}</div><blockquote>${esc(s.quote)}</blockquote>${s.more ? `<div class="more">외 ${s.more}건은 부록에 있다</div>` : ''}`;
+    main = `<div class="choice${n > 34 ? ' long' : n > 18 ? ' mid' : ''}">${esc(s.choice)}</div><blockquote>${esc(s.quote)}</blockquote>${s.more ? `<div class="more">확정 결정 외 ${s.more}건</div>` : ''}`;
     src.push(s.id, ...s.evidenceIds);
   }
   if (s.view === 'shots') src.push(...s.shots.map((sh) => `시연 화면 ${sh.image}`));
@@ -689,7 +690,7 @@ function notesHtml(sp) {
 
 function renderSlide(s, i, label, ctx, brandHtml, mainOverride) {
   const [, style = '', main] = (mainOverride ?? slideParts(s, ctx).main).match(/^(<style>[\s\S]*?<\/style>)?([\s\S]*)$/);
-  const sec = s.appendix ? `부록${s.section ? ` · ${s.section}` : ''}` : s.section ?? '';
+  const sec = s.section ?? '';
   // 표지와 마무리 상단은 같게: 강조색 프로젝트 이름(기준 §6 의 예외)
   const lead = s.project ? `<span class="proj">${esc(s.project)}</span>` : `<span class="sec">${esc(sec)}</span>`;
   const h = s.kind === 'cover' ? ' class="cover"' : len(s.title) > 28 ? ' class="long"' : '';
@@ -727,7 +728,7 @@ export function deckScreen(p, ctx) {
   return d.body.map((s, i) => ({ n: i + 1, title: s.title, text: screenText(s, ctx) }));
 }
 
-// 고객사용 틀: 화면에 없는 결정·위험을 발표자가 숙지하고 말로 전하도록 대본 끝에 모은다. 뺄 수 없다
+// 화면에 없는 결정(과 고객사용 틀이면 위험)을 발표자가 숙지하고 말로 전하도록 대본 끝에 모은다. 뺄 수 없다
 function briefLines({ decisions, risks }, notesFor) {
   const nl = (n) => (n ? [...(n.say ? [`- 말할 것: ${n.say}`] : []), ...(n.qa ?? []).map((x) => `- 질문 대비: ${x}`), ...(n.basis ?? []).map((x) => `- 근거: ${x}`)] : []);
   const out = ['## 발표 전 숙지 — 화면에 없는 결정과 위험 (말로 전한다)', ''];
@@ -737,6 +738,7 @@ function briefLines({ decisions, risks }, notesFor) {
     const extra = [...nl(notesFor[x.id]), ...((x.evidenceIds ?? []).length ? [`- 근거: ${x.evidenceIds.join(', ')}`] : [])];
     if (extra.length) out.push(...extra, '');
   }
+  if (!risks) return out; // 내부 검토용 틀: 위험은 화면(위험 장)에 있다
   out.push('### 임시 결정과 남은 위험', '');
   if (!risks.length) out.push('없음', '');
   else out.push(...risks.map((r) => `- ${r.tag} ${r.id} — ${r.text}${r.sub ? ` · ${r.sub}` : ''}${r.plan ? ` · 대안: ${r.plan}` : ''}`), '');
@@ -749,7 +751,7 @@ function briefLines({ decisions, risks }, notesFor) {
 export function renderScript(p, ctx) {
   ctx = withBook(p, ctx);
   const d = buildDeck(p, ctx);
-  const all = [...d.body.map((s, i) => [`${i + 1}`, s]), ...d.appendix.map((s, i) => [`부록 ${i + 1}`, s])];
+  const all = d.body.map((s, i) => [`${i + 1}`, s]);
   const out = [`# 대본 — ${p.title}`, '', `청중: ${p.audience ?? ''}`, ''];
   for (const [n, s] of all) {
     const sp = scriptParts(s, ctx);
@@ -768,10 +770,7 @@ export function renderSlides(p, ctx) {
   const brandHtml = `<span class="brand">${logo ? `<img alt="${esc(b.name)}" title="${esc(b.name)}" src="data:image/${/\.svg$/i.test(b.logo) ? 'svg+xml' : 'png'};base64,${logo.toString('base64')}">` : esc(b.name)}</span>`;
   const d = buildDeck(p, ctx);
   // 클릭 단계가 있는 장(change)은 같은 쪽 번호의 화면 여러 장으로 그린다: 단계마다 하나 + 마지막에 전체 흐름
-  const list = [
-    ...d.body.map((s, i) => [s, `${i + 1} / ${d.body.length}`]),
-    ...d.appendix.map((s, i) => [s, `부록 ${i + 1} / ${d.appendix.length}`]),
-  ].flatMap(([s, label]) => framesOf(s, ctx).map((m) => [s, label, m]));
+  const list = d.body.map((s, i) => [s, `${i + 1} / ${d.body.length}`]).flatMap(([s, label]) => framesOf(s, ctx).map((m) => [s, label, m]));
   const html = list.map(([s, label, m], i) => renderSlide(s, i, label, ctx, brandHtml, m)).join('\n');
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
