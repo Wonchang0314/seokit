@@ -8,5 +8,5 @@ const HOOK = fileURLToPath(new URL("./session-start.mjs", import.meta.url));
 test("session-start: 어느 폴더에서든 rules.md 를 additionalContext 로 넣는다", () => {
   const out = JSON.parse(execFileSync("node", [HOOK], { cwd: "/", input: "{}" }).toString());
   assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
-  for (const h of ["## 시작", "## 질문", "## 만들기", "## 끝", "## 문서"]) assert.match(out.hookSpecificOutput.additionalContext, new RegExp(h));
+  for (const h of ["## 기록", "## 만들기와 끝", "/adr", "/c4", "/handoff"]) assert.match(out.hookSpecificOutput.additionalContext, new RegExp(h));
 });

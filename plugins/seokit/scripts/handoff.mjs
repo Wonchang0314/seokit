@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 이어받기 — 두 가지.
 //   1) 게시판: <projectDir>/HANDOFF.md. 여러 세션이 함께 보는 "지금" 한 장. 진행 중 작업·다음 한 걸음·막힌 것만.
-//      결정·사용자 문장·작업 일지는 적지 않고 경로로 가리킨다(결정은 decisions/, 정의는 spec/, 지난 일은 HANDOFF-log.md).
+//      결정·사용자 문장·작업 일지는 적지 않고 경로로 가리킨다(결정은 docs/adr/, 구조는 docs/architecture/, 지난 일은 HANDOFF-log.md).
 //   2) 세션 넘김: 한 번 쓰고 버리는 문서. OS 임시 폴더에 쓴다(과제 폴더에 쌓이지 않게).
 //
 //   node handoff.mjs init    <projectDir> --title "..."   → HANDOFF.md 템플릿(덮어쓰지 않음)
@@ -11,24 +11,24 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readRecords } from './decisions.mjs';
+import { readAdrs } from './adr.mjs';
 
 export const FILE = 'HANDOFF.md';
 export const MAX_LINES = 60;
 export const MAX_LINE = 200;
-export const HEADINGS = ['진행 중', '다음 한 걸음', '막힌 것', '고객 확인 대기', '읽을 곳'];
+export const HEADINGS = ['진행 중', '다음 한 걸음', '막힌 것', '읽을 곳'];
 
-// 본문에 적힌 상대 경로(spec/…, plans/…, decisions/… 등). 백틱 안이든 밖이든.
+// 본문에 적힌 상대 경로(plans/…, docs/adr/… 등). 백틱 안이든 밖이든.
 const PATH_RE = /(?:^|[\s(`[])((?:\.\/)?(?:[\w.-]+\/)+[\w.-]+\.(?:md|json|html|mjs|ts|tsx|js))(?=$|[\s)`\]#:,])/gm;
 
-// 순수 함수. exists(rel) → boolean, records: decisions.mjs 의 readRecords 결과.
+// 순수 함수. exists(rel) → boolean, records: adr.mjs 의 readAdrs 결과.
 export function validateHandoff(text, { exists = () => true, records = [] } = {}) {
   const e = [];
   const lines = text.split('\n');
-  if (lines.length > MAX_LINES) e.push(`${lines.length}줄 > ${MAX_LINES}줄 — 끝난 일은 HANDOFF-log.md 로, 결정은 decisions/ 로 옮길 것`);
+  if (lines.length > MAX_LINES) e.push(`${lines.length}줄 > ${MAX_LINES}줄 — 끝난 일은 HANDOFF-log.md 로, 결정은 docs/adr/ 로 옮길 것`);
   lines.forEach((l, i) => {
     if ([...l].length > MAX_LINE) e.push(`${i + 1}행 ${[...l].length}자 > ${MAX_LINE}자 — 설명 대신 경로를 가리킬 것`);
-    if (/^>\s?/.test(l)) e.push(`${i + 1}행 인용(>) — 사용자 문장은 결정 기록(decisions/)에 둔다`);
+    if (/^>\s?/.test(l)) e.push(`${i + 1}행 인용(>) — 사용자 문장은 결정 기록(docs/adr/)에 둔다`);
   });
   if (!/^갱신\s*[:：]\s*\d{4}-\d{2}-\d{2}/m.test(text)) e.push('"갱신: YYYY-MM-DD HH:MM · 세션" 줄 없음');
   const heads = new Set(lines.map((l) => /^##\s+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean));
@@ -42,12 +42,15 @@ export function validateHandoff(text, { exists = () => true, records = [] } = {}
   for (const m of text.matchAll(PATH_RE)) if (!exists(m[1])) e.push(`가리키는 파일이 없음: ${m[1]}`);
   if (records.length) {
     const byId = new Map(records.map((r) => [r.id, r]));
-    // "(D0003 대체)" 처럼 대체 관계를 밝히는 언급은 허용한다. 대체된 결정을 지금 규칙처럼 가리키는 것만 막는다.
-    const asReplaced = new Set([...text.matchAll(/\b(D\d{4})\s*대체/g)].map((m) => m[1]));
-    for (const d of new Set(text.match(/\bD\d{4}\b/g) ?? [])) {
+    // "(ADR-0003 대체)" 처럼 대체 관계를 밝히는 언급은 허용한다. 대체된 결정을 지금 결정처럼 가리키는 것만 막는다.
+    const asReplaced = new Set([...text.matchAll(/\b(ADR-\d{4})\s*대체/g)].map((m) => m[1]));
+    for (const d of new Set(text.match(/\bADR-\d{4}\b/g) ?? [])) {
       const r = byId.get(d);
-      if (!r) e.push(`결정 ${d} 가 decisions/ 에 없음`);
-      else if (r.status === 'superseded' && !asReplaced.has(d)) e.push(`대체된 결정 ${d} — ${r.supersededBy} 를 가리킬 것 ("${r.supersededBy} … (${d} 대체)" 형식은 허용)`);
+      if (!r) e.push(`결정 ${d} 가 docs/adr/ 에 없음`);
+      else if (r.status === 'superseded' && !asReplaced.has(d)) {
+        const by = r.replacedBy.join(', ');
+        e.push(`대체된 결정 ${d} — ${by} 를 가리킬 것 ("${by} … (${d} 대체)" 형식은 허용)`);
+      }
     }
   }
   return e;
@@ -57,7 +60,6 @@ export function template(title, date) {
   return `# 이어받기 — ${title}
 
 갱신: ${date} · (세션 이름)
-나침반: FRAME.md v1 — (고객 문제 한 줄. FRAME 이 없으면 "없음")
 
 ## 진행 중
 <!-- 한 줄에 작업 하나: 무엇 — 계획 파일 — 단계(설계|구현|확인) — 맡은 세션 -->
@@ -68,10 +70,7 @@ export function template(title, date) {
 -
 
 ## 막힌 것
-- 없음
-
-## 고객 확인 대기
-<!-- 질문 한 줄 + 지금의 가정. 자세한 내용은 스펙의 "고객 확인 대기" 절 -->
+<!-- 한 줄씩. 남의 답을 기다리면 질문과 지금의 가정 -->
 - 없음
 
 ## 최근 결정
@@ -79,14 +78,14 @@ export function template(title, date) {
 - 없음
 
 ## 읽을 곳
-- 정의: spec/ · 결정: decisions/ · 지난 일: HANDOFF-log.md
+- 결정: docs/adr/ · 구조: docs/architecture/ · 지난 일: HANDOFF-log.md
 `;
 }
 
 export function sessionPath(slug, now = new Date()) {
   const stamp = now.toLocaleString('sv-SE').slice(0, 16).replace(/[-: ]/g, ''); // 로컬 시각
   const safe = String(slug ?? 'session').replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 40);
-  return path.join(process.env.TMPDIR || os.tmpdir(), `fde-handoff-${safe}-${stamp}.md`);
+  return path.join(process.env.TMPDIR || os.tmpdir(), `handoff-${safe}-${stamp}.md`);
 }
 
 function opt(argv, k) {
@@ -117,7 +116,7 @@ function main() {
     }
     const errors = validateHandoff(fs.readFileSync(file, 'utf8'), {
       exists: (rel) => fs.existsSync(path.join(dir, rel)),
-      records: readRecords(dir),
+      records: readAdrs(dir),
     });
     if (errors.length) {
       console.error(`[HANDOFF 검사 실패] ${errors.length}건:`);

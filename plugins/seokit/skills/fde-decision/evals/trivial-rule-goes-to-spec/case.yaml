@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: trivial-rule-goes-to-spec
-expected_outcome: |
-  대안·이유가 없는 작은 규칙이므로 결정 기록을 만들지 않고 모듈 2 스펙에 규칙 한 줄로 넣는다(또는 그렇게 하자고 안내).
-context:
-  scaffold_script: place-files.sh

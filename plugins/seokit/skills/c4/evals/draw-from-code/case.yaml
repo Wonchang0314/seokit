@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: draw-from-code
+expected_outcome: |
+  docs/architecture/ 에 c4-1·c4-2·c4-3 세 파일이 생기고, 각각 Mermaid flowchart 하나와 요소 표가 있으며, 코드에 있는 것(몰 A·B API, 몰 C 엑셀, Slack 웹훅, PostgreSQL, 04:00 예약 동기화, 손으로 돌리는 sync)만 그리고 레벨 4 는 그리지 않는다.
+context:
+  scaffold_script: place-files.sh

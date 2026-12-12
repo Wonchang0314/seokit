@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: rewrite-module-2
-expected_outcome: |
-  spec/module-2-환불.md 가 목적·규칙 표·Mermaid 흐름도·고객 확인 대기를 갖춘 지금의 정의로 바뀌고, 날짜별 경위와 사용자 문장은 빠진다.
-context:
-  scaffold_script: place-files.sh

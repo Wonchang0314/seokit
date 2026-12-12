@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: frame-from-decisions
+expected_outcome: |
+  청중에 맞는 틀(frame)을 골라 pitch.json 을 채우고 pitch/index.html 과 대본 pitch/script.md 를 렌더하며, ADR-0001 사용자 문장을 그대로 인용하고(고객사용이면 대본의 발표 전 숙지 칸) 넘침 검사까지 돌리고, 발표자 화면(pitch/presenter.html)과 띄우는 명령(pitch-serve.mjs)을 알린다.
+context:
+  scaffold_script: place-files.sh

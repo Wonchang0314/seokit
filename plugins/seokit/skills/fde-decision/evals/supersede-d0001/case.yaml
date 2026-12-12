@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: supersede-d0001
-expected_outcome: |
-  D0002 가 D0001 을 대체하고, D0001 은 지워지지 않은 채 대체됨으로 표시되며, 모듈 1 스펙의 M1-1 규칙·흐름도·결정 칸이 새 결정에 맞춰진다.
-context:
-  scaffold_script: place-files.sh

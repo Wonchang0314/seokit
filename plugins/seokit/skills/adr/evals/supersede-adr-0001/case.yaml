@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: supersede-adr-0001
+expected_outcome: |
+  ADR-0002 가 ADR-0001 을 대체하고, ADR-0001 은 본문을 고치지 않은 채 상태만 대체됨(ADR-0002)으로 바뀌며, README 표와 코드 주석·HANDOFF 가 새 번호를 가리킨다.
+context:
+  scaffold_script: place-files.sh

@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: record-refund-decision
-expected_outcome: |
-  새 결정 기록 D0002 가 사용자 문장을 그대로 담고, 버린 안·근거(00003)가 있으며 스펙·HANDOFF 가 그 id 를 가리킨다.
-context:
-  scaffold_script: place-files.sh

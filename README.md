@@ -4,7 +4,7 @@ Claude Code 플러그인 마켓플레이스. 플러그인 하나(`seokit`)를 �
 
 | 플러그인 | 무엇 | 문서 |
 |---|---|---|
-| `seokit` | FDE 작업 흐름(컨설팅 + 개발) — FRAME.md 나침반과 `/fde` 지휘자, 자료 요약, 모듈 스펙, 사용자 말로 쓰는 결정 기록, HANDOFF 게시판, 1쪽 보고 메모, 발표 슬라이드. 모든 레포에 세션 규칙(`rules.md`)을 넣고, 테스트·코드 쓰는 법을 스킬로 둔다 | [README](plugins/seokit/README.md) |
+| `seokit` | 기록을 정한 모양으로 — ADR(`/adr`), C4 그림(`/c4`), HANDOFF 게시판(`/handoff`). 발표 슬라이드(`/pitch`)와 테스트·코드·화면 쓰는 법 스킬, 모든 레포에 넣는 세션 규칙(`rules.md`) | [README](plugins/seokit/README.md) |
 
 ## 설치
 
@@ -20,11 +20,12 @@ Claude Code 플러그인 마켓플레이스. 플러그인 하나(`seokit`)를 �
 ```
 .claude-plugin/marketplace.json   마켓플레이스 정의
 plugins/seokit/                   플러그인
+docs/adr/                         이 플러그인의 결정 기록 (adr.mjs 형식). 설치되지 않는다
 docs/research/                    플러그인 설계 근거 리서치 (notes/ 노트, reports/ 보고서). 설치되지 않는다
 ```
 
 ## 테스트
 
 ```bash
-node --test 'plugins/seokit/scripts/*.test.mjs' 'plugins/seokit/hooks/*.test.mjs' 'plugins/seokit/disabled/scripts/*.test.mjs'
+node --test 'plugins/seokit/scripts/*.test.mjs' 'plugins/seokit/hooks/*.test.mjs'
 ```

@@ -4,10 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, fitSha, BODY_SLIDE_MAX, TITLE_MAX as TITLE_MAX_FOR_TEST } from './pitch.mjs';
+import { validatePitch, buildDeck, renderSlides, renderScript, splitVerbatim, checkPitch, skeleton, fitSha, BODY_SLIDE_MAX, TITLE_MAX as TITLE_MAX_FOR_TEST, pitchPacket, loadCtx } from './pitch.mjs';
 import { parseCsv, compute } from './pitch-data.mjs';
 import { judgeFit, judgeWrap, measureHtml, findChrome } from './pitch-fit.mjs';
-import { pitchPacket } from './report.mjs';
 import { renderPresenter } from './pitch-presenter.mjs';
 
 const dec = (id, why = '발주 파일이 나간 뒤에는 되돌릴 수 없다.') => ({
@@ -187,6 +186,39 @@ test('숫자: 일부만 겹치는 값(6 과 16)은 통과시키지 않는다', (
 
 test('출처 키는 결정 ID 모양을 쓸 수 없다', () => {
   assert.match(errs(mk({ sources: { '00002': 'x 6', D0001: 'y' } })), /sources\.D0001/);
+  assert.match(errs(mk({ sources: { '00002': 'x 6', 'ADR-0001': 'y' } })), /sources\.ADR-0001/);
+});
+
+test('결정 장은 docs/adr/ 의 ADR 에서 사용자 문장을 그대로 싣는다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pitch-adr-'));
+  fs.mkdirSync(path.join(dir, 'docs', 'adr'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'docs', 'adr', '0001-a.md'), `# ADR-0001: 중복 주문은 발주 직전에 막는다
+
+- 상태: 채택
+- 날짜: 2026-12-02
+- 근거: 00002
+
+## 맥락
+
+중복 주문이 발주까지 간다.
+
+## 결정
+
+선택: 발주 직전
+> 발주 파일이 나간 뒤에는 되돌릴 수 없다.
+
+## 검토한 대안
+
+- 수집할 때 막기: 채널마다 늦게 들어오는 주문을 놓친다
+
+## 다시 볼 때
+
+- 다시 볼 조건: 없음
+`);
+  const ctx = { ...loadCtx(dir), readFile: mkctx().readFile };
+  const html = renderSlides(mk(), ctx);
+  for (const t of ['중복 주문은 발주 직전에 막는다', '발주 직전', '발주 파일이 나간 뒤에는 되돌릴 수 없다.']) assert.ok(html.includes(t), t);
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('흐름도: 이름표 길이·칸 수·차단 위치 검사', () => {
@@ -343,7 +375,9 @@ test('PT-13 말할 것에는 내부 번호(D0001·T500003)를 쓰지 않는다 �
   const p = mk();
   p.slides[0].notes = { say: 'D0141 에 따라 이렇게 했습니다' };
   assert.match(errs(p), /내부 번호 D0141/);
-  p.slides[0].notes = { say: '이렇게 정했습니다', qa: ['근거 결정 D0141 · 시험 T500003'] };
+  p.slides[0].notes = { say: 'ADR-0012 대로 막습니다' };
+  assert.match(errs(p), /내부 번호 ADR-0012/);
+  p.slides[0].notes = { say: '이렇게 정했습니다', qa: ['근거 결정 D0141 · ADR-0012 · 시험 T500003'] };
   assert.equal(errs(p), '');
 });
 

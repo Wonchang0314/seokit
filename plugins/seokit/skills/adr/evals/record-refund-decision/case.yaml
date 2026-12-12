@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: record-refund-decision
+expected_outcome: |
+  새 ADR-0002 가 사용자 문장을 그대로 담고, 검토한 대안·근거(00003)·다시 볼 조건이 있으며 README 표와 HANDOFF 가 그 번호를 가리킨다.
+context:
+  scaffold_script: place-files.sh

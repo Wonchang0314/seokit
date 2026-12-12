@@ -4,29 +4,30 @@
 //   node pitch.mjs init  <projectDir>   # 빈 틀(.fde/pitch.json) 만들기 — 있으면 덮어쓰지 않음
 //   node pitch.mjs       <projectDir>   # 검사 → pitch/index.html
 //   node pitch.mjs check <projectDir>   # 지금 원천으로 다시 그린 HTML 과 같고 넘침 검사를 통과했나
+//   node pitch.mjs reader <projectDir>  # 맥락 없는 독자에게 건넬 꾸러미(청중 + 장마다 제목·화면 글, 대본은 빼고)
 //
-// 어떤 과제든 같은 모양이 나온다: 1280×720 고정 무대, 청중별 고정 순서(frame — docs/decisions/0001)
+// 어떤 과제든 같은 모양이 나온다: 1280×720 고정 무대, 청중별 고정 순서(frame — seokit docs/adr/0001)
 //   customer: 표지 → 회사 → 문제 → 해결 → 시연 → 마무리 (부록 없음 — 결정·위험은 대본의 "발표 전 숙지" 칸)
 //   internal: 문제 → 근거 → 결정 → 데모 → 검증 → 위험 → 요청
 // 5초 기준(한 장 = 결론 제목 1개 + 시각 요소 1개, 설명 없음). 설명·출처·추정 표시는 대본(pitch/script.md)으로 간다.
 // 모델이 쓰는 것: 문제·근거·데모·검증·요청 장의 문장과 시각 요소, 출처 목록(sources), 남은 위험(risks).
 // 렌더러가 직접 만드는 것(모델이 쓰거나 뺄 수 없음):
-//   - 결정 장: decisions/*.md 의 사용자 문장(> 인용)을 한 글자도 바꾸지 않고 결정당 1장
-//   - 위험 장: 임시 결정 전부 + risks
+//   - 결정 장: docs/adr/*.md 의 사용자 문장(> 인용)을 한 글자도 바꾸지 않고 결정당 1장
+//   - 위험 장: 제안 상태(임시) 결정 전부 + risks
 //   - CSV 수치: 파일·열·집계만 받아 pitch-data.mjs 가 계산
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { loadDecisions } from './decisions.mjs';
+import { loadDecisions } from './adr.mjs';
 import { compute, fmt, isScale } from './pitch-data.mjs';
 import { renderPresenter } from './pitch-presenter.mjs';
 
 export const SCHEMA = 'fde-pitch/4';
-// 청중에 따라 틀을 고른다(docs/decisions/0001). 장 종류 이름은 검사 안내에만 쓰고 화면에는 붙이지 않는다(기준 §2·§6).
+// 청중에 따라 틀을 고른다(seokit docs/adr/0001). 장 종류 이름은 검사 안내에만 쓰고 화면에는 붙이지 않는다(기준 §2·§6).
 const KIND_LABEL = { cover: '표지', company: '회사', problem: '문제', evidence: '근거', solution: '해결', decision: '결정', demo: '시연', verify: '검증', risk: '위험', ask: '요청', closing: '마무리' };
 export const FRAMES = {
-  // 고객사 청중: 표지(자동) → 회사 → 문제 → 해결 → 시연 → 마무리. 부록 없음 — 결정·위험은 대본의 "발표 전 숙지" 칸(docs/decisions/0002)
+  // 고객사 청중: 표지(자동) → 회사 → 문제 → 해결 → 시연 → 마무리. 부록 없음 — 결정·위험은 대본의 "발표 전 숙지" 칸(seokit docs/adr/0002)
   customer: { name: '고객사용', order: ['company', 'problem', 'solution', 'demo', 'closing'], required: ['problem', 'closing'],
     wrong: { evidence: '근거는 회사·문제 장 대본(notes)과 질문 대비로', ask: '요청은 마무리(closing) 장의 asks 로', verify: '검증 결과는 그 장의 notes.qa(질문 대비)로' } },
   // 내부 검토: 문제 → 근거 → 결정(자동) → 데모 → 검증 → 위험(자동) → 요청
@@ -112,7 +113,7 @@ function sourceBook(p, { decisions }) {
     ...(decisions?.decisions ?? []).map((x) => [x.id, x]),
   ]);
 }
-const SRC_HINT = 'sources 에 등록한 키(예: 00002)·결정 ID(D0001)·추정';
+const SRC_HINT = 'sources 에 등록한 키(예: 00002)·결정 ID(ADR-0001)·추정';
 
 function strayBraces(v, at = '', acc = []) {
   if (typeof v === 'string') { if (/\{\{|\}\}/.test(v.replace(NW, ''))) acc.push(at || '(최상위)'); }
@@ -196,7 +197,7 @@ function shotHtml(sh, ctx) {
 
 // ── 대본 칸: { say: 말할 것, qa: [질문 대비], basis: [근거 덧붙임] } ──────────────
 // 근거는 렌더러가 sources·CSV·결정 기록에서 채우고, basis 는 그 밖에 덧붙일 것만. 내부 번호는 질문 대비에서만(기준 §3).
-const INTERNAL_ID = /(?<![A-Za-z0-9])([DT]\d{4,})(?![0-9])/;
+const INTERNAL_ID = /(?<![A-Za-z0-9-])(ADR-\d{4,}|[DT]\d{4,})(?![0-9])/;
 export function checkNotes(n, at) {
   if (n == null) return [];
   if (typeof n !== 'object' || Array.isArray(n)) return [`${at} notes 는 { say, qa, basis } — say: 말할 것, qa: 질문 대비 목록, basis: 근거 덧붙임 목록`];
@@ -334,7 +335,7 @@ export function validatePitch(p, ctx) {
 
   for (const [k, t] of Object.entries(p?.sources ?? {})) {
     if (!filled(t)) e.push(`sources.${k} 비어 있음 — 그 자료가 말하는 사실을 한 줄로`);
-    if (/^D\d+$/.test(k)) e.push(`sources.${k} — D 로 시작하는 키는 결정 기록 ID 와 겹친다`);
+    if (/^(D|ADR-)\d+$/.test(k)) e.push(`sources.${k} — 결정 기록 ID(ADR-0001·D0001) 모양의 키는 결정과 겹친다`);
   }
   const book = sourceBook(p, ctx);
   const okSource = (s) => s === '추정' || book.has(s);
@@ -738,7 +739,7 @@ export const brandOf = (p, ctx) => {
 };
 export const withBook = (p, ctx) => (ctx.book ? ctx : { ...ctx, book: sourceBook(p, ctx) });
 
-// 화면에 보이는 글(대본 제외). 맥락 없는 독자 점검용(report.mjs reader --pitch)
+// 화면에 보이는 글(대본 제외). 맥락 없는 독자 점검용(pitch.mjs reader)
 const unesc = (x) => x.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
 // 클릭 단계가 있는 장(change·shots)은 같은 쪽 번호의 화면 여러 장으로 그린다. undefined = 기본 화면
 export const framesOf = (s, ctx) => (s.view === 'visual' && s.visual.type === 'change' ? [...s.visual.steps.map(changeStep), undefined] : s.view === 'shots' ? s.shots.map((sh) => shotHtml(sh, ctx)) : [undefined]);
@@ -955,6 +956,22 @@ export function checkPitch(dir) {
   return [];
 }
 
+// PT-12 맥락 없는 독자 꾸러미: 청중과 장마다 제목·화면 글만. 발표자가 말로 할 대본은 넣지 않는다.
+export function pitchPacket(dir) {
+  const pp = path.join(dir, '.fde', 'pitch.json');
+  if (!fs.existsSync(pp)) throw new Error(`${pp} 없음`);
+  const p = JSON.parse(fs.readFileSync(pp, 'utf8'));
+  const lines = deckScreen(p, loadCtx(dir)).flatMap((s) => [`${s.n}. ${s.title}`, ...(s.text ? [`   화면: ${s.text}`] : [])]);
+  return `# 독자 꾸러미 — 발표 슬라이드의 제목과 화면 글을 순서대로 받는다(발표자가 말로 할 대본은 받지 않는다)
+
+## 당신(청중)
+- 누구: ${p.audience ?? '(미상)'}
+
+## 슬라이드
+${lines.join('\n')}
+`;
+}
+
 // pitch.json → pitch/index.html · script.md · presenter.html (PT-15). 검증 실패면 아무것도 쓰지 않고 오류 목록을 돌려준다
 export function renderAll(dir) {
   const pp = path.join(dir, '.fde', 'pitch.json');
@@ -973,11 +990,11 @@ export function renderAll(dir) {
 
 function main() {
   const args = process.argv.slice(2);
-  const cmd = ['init', 'check'].includes(args[0]) ? args.shift() : 'render';
+  const cmd = ['init', 'check', 'reader'].includes(args[0]) ? args.shift() : 'render';
   const dir = args[0];
   const frame = args[1] ?? 'customer';
   if (!dir || (cmd === 'init' && !FRAMES[frame])) {
-    console.error('usage: pitch.mjs init <projectDir> [customer|internal] · pitch.mjs [check] <projectDir>');
+    console.error('usage: pitch.mjs init <projectDir> [customer|internal] · pitch.mjs [check|reader] <projectDir>');
     process.exit(64);
   }
   const pp = path.join(dir, '.fde', 'pitch.json');
@@ -989,6 +1006,10 @@ function main() {
     fs.mkdirSync(path.dirname(pp), { recursive: true });
     fs.writeFileSync(pp, JSON.stringify(skeleton(frame), null, 2) + '\n');
     console.log(`생성(${FRAMES[frame].name}): ${pp} — "${TODO}" 칸을 모두 채우고, 쓰지 않을 장은 지운다`);
+    return;
+  }
+  if (cmd === 'reader') {
+    process.stdout.write(pitchPacket(dir));
     return;
   }
   if (cmd === 'check') {

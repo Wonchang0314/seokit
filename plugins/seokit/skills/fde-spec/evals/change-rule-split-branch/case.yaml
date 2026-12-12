@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: change-rule-split-branch
-expected_outcome: |
-  모듈 1 스펙의 M1-2 가 수량 비교 분기를 포함한 지금의 규칙으로 바뀌고(경위 없이), 흐름도 분기에 규칙 ID 가 붙고, 바꿔야 할 M1-2 테스트를 알리며, 이유가 없으니 결정 기록은 만들지 않는다.
-context:
-  scaffold_script: place-files.sh

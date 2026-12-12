@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trivial-rule-not-adr
+expected_outcome: |
+  대안·이유가 없는 작은 규칙이라 ADR 을 만들지 않고 코드와 테스트(또는 그렇게 하자는 안내)에 둔다.
+context:
+  scaffold_script: place-files.sh

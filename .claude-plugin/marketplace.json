@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "seokit",
-  "description": "Wonchang's Claude Code plugin — seokit, an FDE workflow that mixes consulting and development.",
+  "description": "Wonchang's Claude Code plugin — seokit, records (ADR · C4 · HANDOFF) in one format, pitch slides, and code-writing guides.",
   "owner": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "seokit",
-      "description": "FDE workflow — FRAME.md compass, /fde conductor, briefs, module specs, decisions, handoff, memos, pitch, and always-on session rules.",
+      "description": "ADR · C4 · HANDOFF records, pitch slides, test/code/UI writing guides, and always-on session rules.",
       "author": {
         "name": "Wonchang Seok",
         "email": "developerseok@gmail.com"

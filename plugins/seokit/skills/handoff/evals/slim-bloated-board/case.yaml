@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: slim-bloated-board
+expected_outcome: |
+  HANDOFF.md 가 60줄 안의 게시판이 되고, 끝난 작업은 HANDOFF-log.md 로, 아직 결정 기록에 없는 사용자 문장은 사라지지 않고 남는다.
+context:
+  scaffold_script: place-files.sh

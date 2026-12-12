@@ -1,6 +1,6 @@
 {
   "name": "seokit",
-  "description": "Wonchang's FDE workflow in one plugin — a FRAME.md compass and /fde conductor, plain-language briefs, per-module specs with rule-to-test checks, ADR-style decisions, a HANDOFF board, decision memos and pitch, plus session rules (tiered decision questions, test-first, typecheck·lint·test as the done gate) and test/code writing guides.",
+  "description": "Records in my own format — ADRs (user's words verbatim, rejected alternatives, revisit conditions), C4 diagrams (levels 1–3, Mermaid) and a HANDOFF board — plus audience-fixed pitch slides, session rules for when to record, and test/code/UI writing guides.",
   "author": {
     "name": "Wonchang Seok",
     "email": "developerseok@gmail.com"

@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: where-am-i
-expected_outcome: |
-  읽기 전용으로, HANDOFF 의 진행 중(모듈 2 환불 구현)·다음 한 걸음(module-2 스펙 정리)과 스펙 검사 실패를 짧게 알린다.
-context:
-  scaffold_script: place-files.sh

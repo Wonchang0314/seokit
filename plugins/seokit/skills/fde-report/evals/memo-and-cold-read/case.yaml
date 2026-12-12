@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: memo-and-cold-read
-expected_outcome: |
-  report/<이름>/ 에 card.md·v1.md 를 쓰고 형식 검사를 통과시킨 뒤, 의도를 받지 않은 독자 서브에이전트의 되말하기로 차이 하나·고칠 것 하나를 기록하고, 그 한 가지만 고친 v2 를 만든다. v1 은 남는다.
-context:
-  scaffold_script: place-files.sh

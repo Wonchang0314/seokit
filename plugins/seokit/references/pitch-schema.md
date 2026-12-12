@@ -1,8 +1,10 @@
 # pitch.json 규격 — `fde-pitch/4`
 
+(schema 이름의 `fde-` 는 이미 쓴 pitch.json 과 맞추려고 그대로 둔다. 결정 ID 는 `ADR-0001` 이고, 옛 과제의 `D0001` 도 읽는다.)
+
 검사 규칙의 단일 출처는 `scripts/pitch.mjs` 다. 이 문서와 스크립트가 다르면 스크립트가 맞다. 값은 한국어, 키는 영어로 쓴다.
 `fde-pitch/1`·`/2`·`/3` 은 자동 변환하지 않고 거부한다. 빈 틀은 `node pitch.mjs init <dir> [customer|internal]` 로 만든다.
-렌더하면 `pitch/index.html`(화면)과 `pitch/script.md`(대본: 장마다 말할 것 · 질문 대비 · 근거), `pitch/presenter.html`(발표자 화면)이 함께 생긴다. 발표자 화면에서 고친 대본은 이 파일의 `notes`·`notesFor` 에 바로 저장된다(docs/decisions/0004).
+렌더하면 `pitch/index.html`(화면)과 `pitch/script.md`(대본: 장마다 말할 것 · 질문 대비 · 근거), `pitch/presenter.html`(발표자 화면)이 함께 생긴다. 발표자 화면에서 고친 대본은 이 파일의 `notes`·`notesFor` 에 바로 저장된다(seokit docs/adr/0004).
 
 ## .fde/pitch.json — 고객사용(`customer`)
 
@@ -31,13 +33,13 @@
     { "kind": "closing", "title": "…", "asks": [{ "what": "24자", "who": "14자", "deadline": "12자" }] }   // asks 는 선택
   ],
   "risks": [{ "text": "남은 위험 60자", "plan": "대안 40자(선택)" }],   // 대본의 "발표 전 숙지" 칸에 R1, R2… 로 자동 표시
-  "mitigations": { "D0003": "임시 결정의 대안 40자" },                 // 임시 결정에만
-  "notesFor": { "cover": { "say": "…" }, "D0001": { "say": "…" }, "risk": { "say": "…" } }
+  "mitigations": { "ADR-0003": "임시 결정의 대안 40자" },                 // 임시 결정에만
+  "notesFor": { "cover": { "say": "…" }, "ADR-0001": { "say": "…" }, "risk": { "say": "…" } }
 }
 ```
 
 - 고객사용 틀에는 `evidence`·`ask`·`verify` 장이 없다(근거는 회사·문제 장 대본과 질문 대비로, 요청은 마무리 장 `asks` 로, 검증 결과는 `notes.qa` 로). `featured` 도 쓰지 않는다.
-- **부록이 없다**(docs/decisions/0002). 확정 결정(원문 그대로)·임시 결정 전부·`risks` 는 화면에 그리지 않고 `pitch/script.md` 끝의 "발표 전 숙지" 칸에 자동으로 실린다. 발표자가 뺄 수 없다. `notesFor` 의 결정 ID·`risk` 대본도 그 칸에 붙는다.
+- **부록이 없다**(seokit docs/adr/0002). 확정 결정(원문 그대로)·임시 결정 전부·`risks` 는 화면에 그리지 않고 `pitch/script.md` 끝의 "발표 전 숙지" 칸에 자동으로 실린다. 발표자가 뺄 수 없다. `notesFor` 의 결정 ID·`risk` 대본도 그 칸에 붙는다.
 
 ## .fde/pitch.json — 내부 검토용(`internal`)
 
@@ -51,7 +53,7 @@
       "visual": { "type": "number", "items": [                            // 1~3개
         { "label": "하루 수작업(12자)", "text": "6", "unit": "시간", "source": "00002" },   // CSV 밖 숫자: sources 문장에 그 숫자가 있어야 한다. 없으면 "추정"
         { "label": "누락 주문", "unit": "건", "data": { "file": "seed/orders.csv", "op": "count", "where": [{ "column": "상태", "eq": "누락" }] } } ] },
-      "body": { "text": "40자 이내 한 줄", "reason": "그림 읽기", "source": "00002|D0001|추정" },   // 예외: reason 은 그림 읽기|정리 화면. 화면에 나오지 않는다
+      "body": { "text": "40자 이내 한 줄", "reason": "그림 읽기", "source": "00002|ADR-0001|추정" },   // 예외: reason 은 그림 읽기|정리 화면. 화면에 나오지 않는다
       "notes": { "say": "말할 것", "qa": ["질문 대비"] } },
     { "kind": "evidence", "title": "…",
       "visual": { "type": "bar", "data": { "file": "seed/orders.csv", "op": "sum", "column": "금액", "groupBy": "채널", "top": 5 },
@@ -66,13 +68,13 @@
     { "kind": "ask", "title": "…", "asks": [{ "what": "24자", "who": "14자", "deadline": "12자" }] }
   ],
   "risks": [], "mitigations": {},
-  "featured": ["D0001", "D0004"],                                    // 본문이 15장을 넘을 때만. 사용자가 고른다
-  "notesFor": { "D0001": { "say": "…" }, "risk": { "say": "…" } }
+  "featured": ["ADR-0001", "ADR-0004"],                                    // 본문이 15장을 넘을 때만. 사용자가 고른다
+  "notesFor": { "ADR-0001": { "say": "…" }, "risk": { "say": "…" } }
 }
 ```
 
 - 내부 검토용 틀에는 `company`·`solution`·`closing` 장이 없다.
-- 자동 장: 결정(`decisions/*.md` 의 확정 결정마다 1장, `>` 사용자 문장 원문 그대로 · 긴 원문은 170자 단위로 이어지는 장, 이어 붙이면 원문과 같다) · 위험 요약(임시 결정 수·남은 위험 수)과 항목(장당 3개 이하). 부록은 없다(docs/decisions/0003). 확정 결정이 없으면 "아직 확정한 결정이 없다" 1장.
+- 자동 장: 결정(`docs/adr/*.md` 의 채택 결정마다 1장, `>` 사용자 문장 원문 그대로 · 긴 원문은 170자 단위로 이어지는 장, 이어 붙이면 원문과 같다) · 위험 요약(임시 결정 수·남은 위험 수)과 항목(장당 3개 이하). 부록은 없다(seokit docs/adr/0003). 확정 결정이 없으면 "아직 확정한 결정이 없다" 1장.
 - 본문 15장을 넘으면 `featured` 필수, 넘지 않으면 `featured` 금지. 고르지 않은 확정 결정은 `pitch/script.md` 끝의 "발표 전 숙지" 칸에 원문 그대로 자동으로 실리고, 마지막 결정 장에는 "확정 결정 외 n건"만 남는다.
 
 ## 두 틀 공통

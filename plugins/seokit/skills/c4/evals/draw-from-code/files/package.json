@@ -1,0 +1,6 @@
+{
+  "name": "refund-desk",
+  "type": "module",
+  "scripts": { "start": "node src/server.js", "sync": "node src/sync.js", "test": "node --test" },
+  "dependencies": { "express": "5.1.0", "pg": "8.16.0", "node-cron": "4.2.0" }
+}
