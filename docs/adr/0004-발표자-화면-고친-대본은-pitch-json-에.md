@@ -1,6 +1,6 @@
 # ADR-0004: 발표자 화면에서 고친 대본은 pitch.json 에 바로 저장한다
 
-- 상태: 채택
+- 상태: 대체됨(ADR-0006)
 - 날짜: 2026-12-09
 - 범위: plugins/seokit — fde-pitch (pitch.mjs · pitch-presenter.mjs · pitch-serve.mjs · SKILL.md)
 

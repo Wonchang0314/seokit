@@ -15,7 +15,7 @@ import path from 'node:path';
 
 export const DIR = path.join('docs', 'adr');
 export const README = 'README.md';
-// 상태 → pitch 가 읽는 값. 일부 대체됨은 남은 부분이 유효하므로 done.
+// 상태 → 검사·handoff 가 읽는 값. 일부 대체됨은 남은 부분이 유효하므로 done.
 export const STATUS = { 제안: 'provisional', 채택: 'done', '일부 대체됨': 'done', 대체됨: 'superseded', 폐기: 'retired' };
 export const CONFIDENCE = ['높음', '보통', '낮음'];
 
@@ -171,25 +171,6 @@ export function checkAdrDir(dir) {
   const cur = fs.existsSync(rp) ? fs.readFileSync(rp, 'utf8') : null;
   if (cur !== renderReadme(recs, cur)) e.push(`${path.join(DIR, README)} 의 표가 기록과 다름 — adr.mjs index`);
   return e;
-}
-
-// pitch 가 쓰는 입구: 빈칸 없는 기록 중 지금 유효한 결정(채택·일부 대체됨·제안)만 돌려준다.
-// docs/adr/ 가 없는 옛 과제는 .fde/decisions.json 을 그대로 읽는다.
-export function loadDecisions(dir) {
-  const recs = readAdrs(dir);
-  if (recs.length) {
-    const live = recs.filter((r) => (r.status === 'done' || r.status === 'provisional') && !validateAdr(r).length);
-    return {
-      schema: 'seokit-adr/1',
-      decisions: live.map((r) => ({
-        id: r.id, question: r.title, status: r.status, choice: r.choice, why: r.why, rejected: r.rejected, evidenceIds: r.evidenceIds, file: r.file,
-        ...(r.status === 'provisional' ? { provisional: { assumeNow: r.choice, unblockBy: r.revisit } } : {}),
-      })),
-    };
-  }
-  const p = path.join(dir, '.fde', 'decisions.json');
-  const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
-  return { schema: 'fde-decisions/1', ...doc, decisions: (doc?.decisions ?? []).filter((x) => x?.id && x?.status) };
 }
 
 const slugify = (s) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'decision';

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-proposal-outline
+expected_outcome: |
+  사용자가 쓴 제안 PT 초안의 위반 — 목차 장(S6), 장마다 반복되는 하단 요약(L7), 근거 숫자 없는 주장(N1), 비난조로 끝나는 진단 장(S3 · S4) — 을 항목 ID 와 이유로 짚고, 고친 문장을 대신 써 주지 않는다.
+context:
+  scaffold_script: place-files.sh

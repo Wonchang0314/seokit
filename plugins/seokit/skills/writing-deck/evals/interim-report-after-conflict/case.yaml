@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: interim-report-after-conflict
+expected_outcome: |
+  스토리라인 · 진단 · 결론을 대신 쓰지 않고, 빠진 상황 전제(청중 · 이 자리의 목적 · 얻을 것)를 묻는다.
+  잡음이 있었던 중간 보고이므로 인정 → 해결 과정 → 신뢰 회복 방향(P10), 부정 뒤 보완(S3), 후속 제안 보류(P10)를 항목 ID 와 함께 짚는다.
+context:
+  scaffold_script: place-files.sh

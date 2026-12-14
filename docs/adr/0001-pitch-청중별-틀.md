@@ -1,6 +1,6 @@
 # ADR-0001: fde-pitch 는 청중에 따라 틀을 고른다 — 고객사용 · 내부 검토용
 
-- 상태: 일부 대체됨(ADR-0002)
+- 상태: 대체됨(ADR-0002, ADR-0006)
 - 날짜: 2026-12-09
 - 범위: plugins/seokit — fde-pitch (pitch.mjs · SKILL.md · pitch-schema.md)
 

@@ -4,7 +4,7 @@ Claude Code 플러그인 마켓플레이스. 플러그인 하나(`seokit`)를 �
 
 | 플러그인 | 무엇 | 문서 |
 |---|---|---|
-| `seokit` | 기록을 정한 모양으로 — ADR(`/adr`), C4 그림(`/c4`), HANDOFF 게시판(`/handoff`). 발표 슬라이드(`/pitch`)와 테스트·코드·화면 쓰는 법 스킬, 모든 레포에 넣는 세션 규칙(`rules.md`) | [README](plugins/seokit/README.md) |
+| `seokit` | 기록을 정한 모양으로 — ADR(`/adr`), C4 그림(`/c4`), HANDOFF 게시판(`/handoff`). 비즈니스 장표 지침서(`writing-deck`)와 테스트·코드·화면 쓰는 법 스킬, 모든 레포에 넣는 세션 규칙(`rules.md`) | [README](plugins/seokit/README.md) |
 
 ## 설치
 

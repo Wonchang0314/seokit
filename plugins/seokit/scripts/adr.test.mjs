@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseAdr, validateAdrs, renderReadme, checkAdrDir, loadDecisions, template } from './adr.mjs';
+import { parseAdr, validateAdrs, renderReadme, checkAdrDir, template } from './adr.mjs';
 
 const adr = (o = {}) => {
   const v = { n: '0001', status: '채택', replaces: '', partly: '', ...o };
@@ -101,24 +101,5 @@ test('ADR README: 표 위 글은 두고 표만 다시 쓰며, 표가 기록과 �
   assert.ok(!readme.includes('옛 줄'));
   fs.writeFileSync(path.join(d, 'README.md'), renderReadme(recs));
   assert.deepEqual(checkAdrDir(dir), []);
-  fs.rmSync(dir, { recursive: true });
-});
-
-test('loadDecisions(pitch 입구): 유효한 결정만, 제안은 임시로 넘기고, docs/adr 가 없으면 옛 .fde/decisions.json', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adr-'));
-  fs.mkdirSync(path.join(dir, '.fde'));
-  fs.writeFileSync(path.join(dir, '.fde', 'decisions.json'), JSON.stringify({ decisions: [{ id: 'D1', status: 'done', why: 'w' }] }));
-  assert.deepEqual(loadDecisions(dir).decisions.map((x) => x.id), ['D1']);
-  const d = path.join(dir, 'docs', 'adr');
-  fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, '0001-a.md'), adr({ status: '대체됨(ADR-0002)' }));
-  fs.writeFileSync(path.join(d, '0002-b.md'), adr({ n: '0002', replaces: 'ADR-0001' }));
-  fs.writeFileSync(path.join(d, '0003-c.md'), adr({ n: '0003', status: '제안' }));
-  fs.writeFileSync(path.join(d, '0004-d.md'), template({ id: 'ADR-0004', title: '쓰다 만', date: '2026-12-02' }));
-  const ds = loadDecisions(dir).decisions;
-  assert.deepEqual(ds.map((x) => x.id), ['ADR-0002', 'ADR-0003'], '대체된 기록·쓰다 만 기록은 넘기지 않는다');
-  assert.equal(ds[0].why, '개발 소요보다 이력이 남는게 더 중요해');
-  assert.equal(ds[0].question, '바꿀 수 없는 행만 보류한다');
-  assert.deepEqual(ds[1].provisional, { assumeNow: '그 행만 보류', unblockBy: '고객이 파일 단위 승인을 쓴다면' });
   fs.rmSync(dir, { recursive: true });
 });
