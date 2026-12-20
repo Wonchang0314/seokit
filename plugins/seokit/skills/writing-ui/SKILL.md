@@ -8,7 +8,7 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 고객은 데모에서 로딩·빈 상태·에러를 가장 먼저 밟는다. 모델이 스스로 잘 하는 것(스켈레톤을 실제 행 구조로, 이미지 자리 잡기, 빈 상태와 에러 구분, `aria-busy`)은 적지 않는다. 비교 실행에서 스킬이 있을 때만 지켜진 것만 담는다. 레포의 디자인 시스템에 같은 역할의 컴포넌트(Skeleton, Spinner, Button 의 loading prop)가 있으면 그것을 쓴다.
 
-**화면을 고치기 전에 규약을 먼저 읽는다.** 과제에 디자인 문서(`design/DESIGN.md` 등)나 토큰 파일이 있으면 그것을 따른다. 없고 사내 시스템(ERP·OMS·백오피스)이면 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-defaults.md` 의 기본값과 `${CLAUDE_PLUGIN_ROOT}/templates/internal-ui/tokens.css` 를 쓴다.
+**화면을 고치기 전에 규약을 먼저 읽는다.** 아래 상대 경로는 이 SKILL.md 기준이다. 과제에 디자인 문서(`design/DESIGN.md` 등)나 토큰 파일이 있으면 그것을 따른다. 없고 사내 시스템(ERP·OMS·백오피스)이면 `../../references/internal-ui-defaults.md` 의 기본값과 `../../templates/internal-ui/tokens.css` 를 쓴다.
 
 **고칠 방법이 여럿이면 싼 것부터 고른다.** 더하는 것은 마지막이다. (출처: jakub)
 1. 지운다 — 화면에서는 공간이 이미 나누는 구분선, 자주 쓰는 동작의 애니메이션, 기본 요소가 이미 주는 ARIA.
@@ -30,7 +30,7 @@ paths: ["**/*.tsx", "**/*.jsx", "**/*.html", "**/*.css", "**/*.vue", "**/*.svelt
 
 ## 시연 전 반드시
 
-토큰이 막지 못하고, 걸리면 스타일과 상관없이 업무가 막히는 것들이다. 화면 작업을 끝내기 전에 `${CLAUDE_PLUGIN_ROOT}/references/internal-ui-checks.md` 의 명령으로 찾는다.
+토큰이 막지 못하고, 걸리면 스타일과 상관없이 업무가 막히는 것들이다. 화면 작업을 끝내기 전에 `../../references/internal-ui-checks.md` 의 명령으로 찾는다.
 
 - **잘린 값은 전체를 볼 길을 준다.** `truncate` 한 상품명·옵션·사유에 상세 열기, 펼침, 키보드로도 열리는 툴팁 중 하나. hover 전용 `title` 만으로는 부족하다. (출처: jakub)
 - **아이콘만 있는 버튼에는 이름**(`aria-label`)을 준다. 행의 수정·삭제 버튼. (출처: jakub)
