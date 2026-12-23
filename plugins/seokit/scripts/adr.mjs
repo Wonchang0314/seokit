@@ -6,7 +6,7 @@
 //   node adr.mjs check <projectDir>                               → 모든 기록과 README 표 검사. 실패 exit 1
 //   node adr.mjs index <projectDir>                               → 검사 통과 시 README.md 의 표를 다시 쓴다
 //
-// 검사는 구조만 본다(선택·사용자 문장·검토한 대안·다시 볼 조건·대체 관계). 결정이 좋은지는 사람이 판단한다.
+// 검사는 구조만 본다(선택·이유·검토한 대안·다시 볼 조건·대체 관계). 결정이 좋은지는 사람이 판단한다.
 // 채택된 기록의 본문은 고치지 않는다. 결정이 바뀌면 새 기록이 "- 대체: ADR-0003" 으로 가리키고,
 // 옛 기록은 상태만 "대체됨(ADR-0007)" 으로 바꾼다.
 
@@ -21,7 +21,6 @@ export const CONFIDENCE = ['높음', '보통', '낮음'];
 
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
 const adrIds = (s) => [...(s ?? '').matchAll(/(?:ADR-)?(\d{4})/g)].map((m) => `ADR-${m[1]}`);
-const PLACEHOLDER_WHY = '사용자 문장 그대로';
 const PLACEHOLDER_OPTION = '대안 이름';
 
 // ---------- md 파싱 (순수) ----------
@@ -43,11 +42,10 @@ function sections(body) {
 // "- 라벨: 값" 한 줄. 값이 비었으면 ''.
 const lineOf = (s, label) => new RegExp(`^[-*]?[ \\t]*${label}[ \\t]*[:：][ \\t]*(.*)$`, 'm').exec(s ?? '')?.[1].trim() ?? '';
 
-// "> ..." 줄을 이어 붙인 것 = 사용자 문장. 따옴표로 감쌌으면 벗긴다. 템플릿 안내 문장은 빈칸으로 본다.
+// "> ..." 줄을 이어 붙인 것 = 사용자가 한 말 그대로. 따옴표로 감쌌으면 벗긴다.
 const quoteOf = (s) => {
   const q = (s ?? '').split('\n').filter((l) => /^>\s?/.test(l)).map((l) => l.replace(/^>\s?/, '')).join('\n').trim();
-  const t = q.replace(/^["“](.*)["”]$/s, '$1').trim();
-  return t.startsWith(PLACEHOLDER_WHY) ? '' : t;
+  return q.replace(/^["“](.*)["”]$/s, '$1').trim();
 };
 
 // "- 대안 이름: 버린 이유"
@@ -76,7 +74,8 @@ export function parseAdr(text, file = '') {
     evidenceIds: lineOf(s._head, '근거').split(',').map((x) => x.trim()).filter(Boolean),
     context: s['맥락'] ?? '',
     choice: lineOf(s['결정'], '선택'),
-    why: quoteOf(s['결정']),
+    // 이유는 "이유: ..." 줄이나, 사용자가 한 말을 그대로 옮긴 인용.
+    why: lineOf(s['결정'], '이유') || quoteOf(s['결정']),
     result: s['결과'] ?? '',
     rejected: rejectedOf(s['검토한 대안']),
     expect: lineOf(later, '예상'),
@@ -100,7 +99,7 @@ export function validateAdr(d) {
   }
   if (d?.status === 'superseded' || d?.status === 'retired') return e; // 옛 기록은 본문을 다시 검사하지 않는다
   if (!filled(d?.choice)) e.push(`${at} 결정 > "선택: ..." 줄 없음`);
-  if (!filled(d?.why)) e.push(`${at} 결정 > 사용자 문장("> ..." 인용) 없음 — 사용자에게 물어 그대로 옮길 것`);
+  if (!filled(d?.why)) e.push(`${at} 결정 > "이유: ..." 줄(또는 사용자 말 "> ..." 인용) 없음`);
   if (!d?.rejected?.length) e.push(`${at} 검토한 대안 없음 — 대안이 없었다면 ADR 이 아니다`);
   for (const r of d?.rejected ?? []) if (!filled(r.why)) e.push(`${at} 검토한 대안 "${r.option}" 의 버린 이유 없음`);
   if (!filled(d?.revisit)) e.push(`${at} 다시 볼 때 > "다시 볼 조건:" 없음 — 없으면 "없음"`);
@@ -190,7 +189,7 @@ export function template({ id, title, status = '채택', date }) {
 ## 결정
 
 선택:
-> 사용자 문장 그대로. Claude 가 다듬거나 대신 쓰지 않는다.
+이유:
 
 ## 결과
 
@@ -246,7 +245,7 @@ function main() {
   // index 는 표를 다시 쓰므로 표 검사를 빼고 기록만 본다.
   const errors = cmd === 'check' ? checkAdrDir(dir) : recs.length ? validateAdrs(recs) : [`${DIR}/ 에 기록이 없음`];
   if (errors.length) {
-    console.error(`[ADR 미완] ${errors.length}건 — 사용자에게 이 칸들을 물어 채울 것:`);
+    console.error(`[ADR 미완] ${errors.length}건 — 이 칸들을 채울 것:`);
     for (const x of errors) console.error(`  - ${x}`);
     process.exit(1);
   }
