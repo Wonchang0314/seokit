@@ -109,5 +109,5 @@ ERP·OMS·백오피스처럼 담당자가 종일 표와 폼을 다루는 화면�
 
 ## 출처
 
-- 실습 00023(CNTV ERP)의 `design/DESIGN.md`·`app/src/ds/tokens.css`(2026-11-30). 고객 고유 값(브랜드 레드 `#BD2226`, 붉은 기운 회색)을 빼고 일반화했다.
+- 실습 00023(고객사 B ERP)의 `design/DESIGN.md`·`app/src/ds/tokens.css`(2026-11-30). 고객 고유 값(브랜드 빨강, 붉은 기운 회색)을 빼고 일반화했다.
 - `docs/research/reports/사내 시스템 UI 와 jakub 스킬 적용.md`(2026-12-03). 색 원칙 여섯 줄, 관례 표, 장치의 효과 집계.
