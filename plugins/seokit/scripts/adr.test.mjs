@@ -41,7 +41,7 @@ ${v.partly ? `- 일부 대체: ${v.partly}\n` : ''}- 근거: oms.md#L12, 00002
 };
 const rec = (text, file = 'docs/adr/0001-a.md') => parseAdr(text, file);
 
-test('ADR: 제목 번호·상태·사용자 문장·대안·다시 볼 조건을 읽고, 채운 기록은 통과', () => {
+test('ADR: 제목 번호·상태·이유(사용자 말 인용)·대안·다시 볼 조건을 읽고, 채운 기록은 통과', () => {
   const r = rec(adr());
   assert.equal(r.id, 'ADR-0001');
   assert.equal(r.title, '바꿀 수 없는 행만 보류한다');
@@ -57,7 +57,13 @@ test('ADR: 제목 번호·상태·사용자 문장·대안·다시 볼 조건을
 test('ADR: 템플릿을 채우지 않으면 통과하지 않는다 (안내 문장은 빈칸으로 본다)', () => {
   const t = template({ id: 'ADR-0002', title: '빈 결정', date: '2026-12-02' });
   const e = validateAdrs([rec(t, 'docs/adr/0002-x.md')]).join('\n');
-  for (const re of [/맥락 없음/, /선택: \.\.\./, /사용자 문장/, /검토한 대안 없음/, /다시 볼 조건/]) assert.match(e, re);
+  for (const re of [/맥락 없음/, /선택: \.\.\./, /이유: \.\.\./, /검토한 대안 없음/, /다시 볼 조건/]) assert.match(e, re);
+});
+
+test('ADR: 이유는 사용자 말 인용이 없어도 "이유:" 줄이면 통과', () => {
+  const r = rec(adr().replace('> "개발 소요보다 이력이 남는게 더 중요해"', '이유: 누가 어느 행을 고쳤는지 이력이 남아야 한다'));
+  assert.equal(r.why, '누가 어느 행을 고쳤는지 이력이 남아야 한다');
+  assert.deepEqual(validateAdrs([r]), []);
 });
 
 test('ADR: 확신은 높음·보통·낮음만, 상태는 정해진 낱말만', () => {

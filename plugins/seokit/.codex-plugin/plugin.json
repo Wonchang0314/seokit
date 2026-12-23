@@ -1,6 +1,6 @@
 {
   "name": "seokit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "ADR, C4, HANDOFF 기록과 장표, 테스트, 코드, UI 작성 지침 및 세션 규칙",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json"
